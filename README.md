@@ -61,6 +61,8 @@
 >
 > This is how you pull in fork updates (new commands like `/speckit-knowledge-tree`, fixes, etc.) without re-initializing. To run an un-published local checkout instead of the installed CLI, prefix any command with `uvx --from /path/to/pair-speckit` (e.g. `uvx --from /path/to/pair-speckit specify integration upgrade claude --force`).
 >
+> ⚠️ **Iterating on a local checkout:** uv caches the built wheel keyed by the package **version**. If you edit templates but don't bump the version in `pyproject.toml`, `uvx` (even with `--refresh`) serves the **stale cached build** and your changes won't appear. Add **`--no-cache`** to force a rebuild: `uvx --no-cache --from /path/to/pair-speckit specify integration upgrade claude --force`. (Bumping the version is the alternative.)
+>
 > On an existing project, run **`/speckit-knowledge-tree` first** to bootstrap the knowledge tree from your code and docs before the normal `/speckit-plan` → `/speckit-tasks` → `/speckit-implement` flow.
 >
 > ### Staying in sync with upstream
