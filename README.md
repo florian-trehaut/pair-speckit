@@ -44,12 +44,24 @@
 > # install the CLI from this fork
 > uv tool install specify-cli --from git+https://github.com/florian-trehaut/pair-speckit.git
 >
-> # scaffold a project with the Claude integration (learning mode shipped by default)
+> # scaffold a NEW project with the Claude integration (learning mode shipped by default)
 > specify init my-project --integration claude
 >
 > # optionally pick the project mode up front (otherwise the first /speckit command asks)
 > specify init my-project --integration claude --learning-mode production
 > ```
+>
+> **Updating an EXISTING project** (one already scaffolded with spec-kit — `init` would abort on a non-empty directory). Use `integration upgrade`, which reinstalls the skills with diff-aware handling:
+>
+> ```bash
+> cd my-existing-project
+> specify integration upgrade claude          # refresh skills; preserves files you edited by hand
+> specify integration upgrade claude --force  # also overwrite hand-modified skills (full re-sync)
+> ```
+>
+> This is how you pull in fork updates (new commands like `/speckit-knowledge-tree`, fixes, etc.) without re-initializing. To run an un-published local checkout instead of the installed CLI, prefix any command with `uvx --from /path/to/pair-speckit` (e.g. `uvx --from /path/to/pair-speckit specify integration upgrade claude --force`).
+>
+> On an existing project, run **`/speckit-knowledge-tree` first** to bootstrap the knowledge tree from your code and docs before the normal `/speckit-plan` → `/speckit-tasks` → `/speckit-implement` flow.
 >
 > ### Staying in sync with upstream
 >

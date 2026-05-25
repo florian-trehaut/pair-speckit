@@ -232,6 +232,7 @@ Given that feature description, do this:
 
    - Ask **2-4 multiple-choice questions, ONE at a time**, each targeting a structuring decision just recorded in the spec: scope boundary (what is explicitly in/out), a user story or actor distinction, a measurable success criterion, a key entity/relationship, or an assumption that shapes the feature. Prefer "why / what-if / which-is-out-of-scope" questions over trivia.
    - Each question has **3-4 plausible options with exactly one correct answer** grounded in what the spec now says. Distractors must be realistic common misconceptions, not absurd.
+   - **Randomize the correct option's position** — do NOT default to listing the right answer first (option A). It is predictable and lets the user pass by pattern instead of understanding; vary the correct slot per question so it is roughly uniform across the quiz.
    - **Do NOT reveal the correct answer before the user picks.**
    - **Rendering**: if you have a native multiple-choice question tool (e.g. Claude Code's `AskUserQuestion`), use it. Otherwise render as a Markdown table:
 
