@@ -106,7 +106,9 @@ class TomlIntegrationTests:
             assert "{SCRIPT}" not in content, f"{f.name} has unprocessed {{SCRIPT}}"
             assert "__AGENT__" not in content, f"{f.name} has unprocessed __AGENT__"
             assert "{ARGS}" not in content, f"{f.name} has unprocessed {{ARGS}}"
-            assert "__SPECKIT_COMMAND_" not in content, f"{f.name} has unprocessed __SPECKIT_COMMAND_*__"
+            assert "__SPECKIT_COMMAND_" not in content, (
+                f"{f.name} has unprocessed __SPECKIT_COMMAND_*__"
+            )
 
     def test_toml_has_description(self, tmp_path):
         """Every TOML command file should have a description key."""
@@ -367,7 +369,9 @@ class TomlIntegrationTests:
         i.setup(tmp_path, m)
         if i.context_file:
             ctx_path = tmp_path / i.context_file
-            assert ctx_path.exists(), f"Context file {i.context_file} not created for {self.KEY}"
+            assert ctx_path.exists(), (
+                f"Context file {i.context_file} not created for {self.KEY}"
+            )
             content = ctx_path.read_text(encoding="utf-8")
             assert "<!-- SPECKIT START -->" in content
             assert "<!-- SPECKIT END -->" in content
@@ -381,7 +385,9 @@ class TomlIntegrationTests:
         if i.context_file:
             ctx_path = tmp_path / i.context_file
             content = ctx_path.read_text(encoding="utf-8")
-            ctx_path.write_text("# My Rules\n\n" + content + "\n# Footer\n", encoding="utf-8")
+            ctx_path.write_text(
+                "# My Rules\n\n" + content + "\n# Footer\n", encoding="utf-8"
+            )
             i.teardown(tmp_path, m)
             remaining = ctx_path.read_text(encoding="utf-8")
             assert "<!-- SPECKIT START -->" not in remaining
@@ -467,10 +473,20 @@ class TomlIntegrationTests:
         old_cwd = os.getcwd()
         try:
             os.chdir(project)
-            result = CliRunner().invoke(app, [
-                "init", "--here", "--integration", self.KEY, "--script", "sh",
-                "--no-git", "--ignore-agent-tools",
-            ], catch_exceptions=False)
+            result = CliRunner().invoke(
+                app,
+                [
+                    "init",
+                    "--here",
+                    "--integration",
+                    self.KEY,
+                    "--script",
+                    "sh",
+                    "--no-git",
+                    "--ignore-agent-tools",
+                ],
+                catch_exceptions=False,
+            )
         finally:
             os.chdir(old_cwd)
         assert result.exit_code == 0
@@ -489,6 +505,7 @@ class TomlIntegrationTests:
         "constitution",
         "implement",
         "plan",
+        "knowledge-tree",
         "specify",
         "tasks",
         "taskstoissues",

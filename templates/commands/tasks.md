@@ -174,51 +174,58 @@ Every task MUST strictly follow this format:
 ### Adaptive Ownership (REQUIRED)
 
 pair-speckit is tuned for learning by doing, with **adaptive scaffolding** based on the
-Zone of Proximal Development and the expertise-reversal effect: a novice on a concept
-learns from a worked example (watching), an intermediate from guided completion, and the
-proficient from solving it alone. Support fades as mastery grows — feature after feature.
+Zone of Proximal Development and the expertise-reversal effect. Mastery is tracked per
+**leaf competency** on two independent axes: `understanding` (declarative — sets how much
+the agent explains) and `implementation` (procedural — gates who codes). **Ownership is
+decided by the `implementation` axis, never by a passed quiz.** A worked example (watching)
+helps most on a HARD task or when understanding is shaky; on a SIMPLE task, guided doing
+builds procedural skill faster. Support fades as mastery grows — feature after feature.
 
 **Step 0a — Read the learning mode**: Read `.specify/pair-speckit.json` for `learning_mode` (`production` or `learning`). If the file is missing or invalid, ask the user to choose (native multiple-choice tool when available): `production` (velocity first, agent does what you've mastered) vs `learning` (you code more to learn, even at the cost of velocity), then persist `{"schema_version": 1, "learning_mode": "<choice>"}`. The mode selects which ownership matrix you use below.
 
-**Step 0b — Read the skill assessment**: Read `FEATURE_DIR/skill-assessment.md` (produced by `__SPECKIT_COMMAND_PLAN__`) to get each concept's level. If it is missing, fall back to treating every concept as `novice` and note this in the report (recommend running `__SPECKIT_COMMAND_PLAN__` first).
+**Step 0b — Read the skill assessment**: Read `FEATURE_DIR/skill-assessment.md` (produced by `__SPECKIT_COMMAND_PLAN__`) to get each leaf's `understanding`, `implementation`, and **`Retention`** (`new`/`fresh`/`due`) columns. If it is missing or in the old single-`level` format, fall back to treating every leaf as `implementation: unproven` / `understanding: unknown` / retention `new`, note this in the report, and recommend running `__SPECKIT_COMMAND_PLAN__` first.
 
-**For each task**, determine (a) its dominant **concept** (match to a slug in the assessment; tag it in parentheses at the end of the description, e.g. `(jwt-auth)`) and (b) its **complexity**: `simple` (one obvious way), `moderate` (some judgement), `advanced` (hard / many interacting concerns). Then assign the owner from the matrix that matches the active learning mode.
+**For each task**, determine (a) its dominant **leaf** (match to a `<family>/<leaf>` slug in the assessment; tag it in parentheses at the end of the description, e.g. `(observability/span-instrumentation)`) and (b) its **complexity**: `simple` (one obvious way), `moderate` (some judgement), `advanced` (hard / many interacting concerns). Then assign the owner from the matrix that matches the active learning mode, indexing on the leaf's **`implementation`** level.
 
-**`production` mode matrix** (velocity first — mastered concepts always go to the agent; you only code the targeted learning gap):
+**`production` mode matrix** (velocity first + a learning on-ramp — the agent takes mastered work and boilerplate; you code the accessible core of what you have NOT yet proven, starting at the simplest rung):
 
-| Concept level \ Task complexity | simple | moderate | advanced |
+| `implementation` \ complexity | simple | moderate | advanced |
 |---|---|---|---|
-| **novice** | `[AGENT]` (worked example) | `[AGENT]` (worked example) | `[AGENT]` |
-| **intermediate** | `[AGENT]` | `[YOU:guided]` (the one targeted gap) | `[AGENT]` |
-| **proficient** | `[AGENT]` | `[AGENT]` | `[AGENT]` |
+| **unproven** | `[YOU:guided]` (on-ramp — code the simplest rung)¹ | `[AGENT]` (worked example) | `[AGENT]` (worked example) |
+| **emerging** | `[YOU]` (consolidate)² | `[YOU:guided]` (targeted gap) | `[AGENT]` (worked example) |
+| **proven** | `[AGENT]` | `[AGENT]` | `[AGENT]` |
+
+¹ If generation was `cannot`, give a fuller scaffold; if `understanding` is shaky/unknown, the agent adds a `★ Insight`. ² `[YOU]` only if generation was `can-produce` AND `understanding` is solid; otherwise `[YOU:guided]`.
 
 **`learning` mode matrix** (learn deeply — you code a maximum, including consolidating what you know):
 
-| Concept level \ Task complexity | simple | moderate | advanced |
+| `implementation` \ complexity | simple | moderate | advanced |
 |---|---|---|---|
-| **novice** | `[YOU:guided]` (first guided practice) | `[AGENT]` (worked example) | `[AGENT]` (worked example) |
-| **intermediate** | `[YOU]` (easy for them) | `[YOU:guided]` (ZPD sweet spot) | `[YOU:guided]` (stretch, scaffolded) |
-| **proficient** | `[YOU]` (consolidate) | `[YOU]` (autonomous) | `[YOU]` (challenge) |
+| **unproven** | `[YOU:guided]` (first guided practice) | `[AGENT]` (worked example) | `[AGENT]` (worked example) |
+| **emerging** | `[YOU]` (easy for them) | `[YOU:guided]` (ZPD sweet spot) | `[YOU:guided]` (stretch, scaffolded) |
+| **proven** | `[YOU]` (consolidate) | `[YOU]` (autonomous) | `[YOU]` (challenge) |
 
 The three modes (executed in `__SPECKIT_COMMAND_IMPLEMENT__`):
 
-- **`[AGENT]`** — agent codes it. For a novice concept the agent ALSO explains as it goes (worked example with `★ Insight`); for pure boilerplate/config/tooling it just codes it.
+- **`[AGENT]`** — agent codes it. When the leaf's `understanding` is shaky/unknown the agent ALSO explains as it goes (worked example with `★ Insight`); for pure boilerplate/config/tooling it just codes it.
 - **`[YOU:guided]`** — agent prepares the file, signature, comments, fills the hard parts, and leaves a precise `# TODO(you)` gap; you write the accessible core (≈5-10 lines); agent reviews.
 - **`[YOU]`** — agent gives the task and minimal context, then stops; you implement it solo; agent reviews lightly.
 
 **Rules**:
 - Concept-free work (project scaffolding, config, build/tooling, mechanical refactors, test fixtures) is always `[AGENT]`, regardless of level.
-- Never assign `advanced`+`novice` as anything but `[AGENT]` — coding an unmastered concept from scratch causes overload and blocks the learner (the whole point is to learn without blocking).
+- Never assign `advanced` + `unproven` as anything but `[AGENT]` — coding an unproven competency from scratch causes overload and blocks the learner (the whole point is to learn without blocking).
+- An `unproven` leaf MUST get its on-ramp: its simplest task is `[YOU:guided]`, never coded entirely by the agent. The agent does not steal the first rung.
+- **Spaced-repetition refresher**: a leaf marked `due` in the Retention column — even if `proven`/`solid` — MUST get exactly ONE re-practice task owned by the user (`[YOU]` if `proven`, `[YOU:guided]` otherwise), so the spaced rep happens and reconsolidates it. Prefer to repurpose a real task that already touches that leaf rather than inventing busywork; only add a small standalone refresher if the feature has no such task. A `fresh` leaf gets no refresher (it is trusted). Tag refreshers so implement can credit the spaced rep.
 - Keep `[YOU]`/`[YOU:guided]` contributions small and self-contained (≈5-10 lines).
-- Don't over-load a single feature: aim for a sustainable handful of `[YOU]`/`[YOU:guided]` tasks per feature, spread across concepts.
+- Don't over-load a single feature: aim for a sustainable handful of `[YOU]`/`[YOU:guided]` tasks per feature, spread across leaves.
 
 Add a legend near the top of the generated tasks.md so the meaning is explicit:
 
 ```text
-> **Ownership** (adaptive — mode: <production|learning>, from your skill assessment):
-> `[AGENT]` = agent codes it (and explains, for concepts you're learning) ·
+> **Ownership** (adaptive — mode: <production|learning>, gated on each leaf's `implementation` axis from your skill assessment):
+> `[AGENT]` = agent codes it (and explains, when your understanding is still shaky) ·
 > `[YOU:guided]` = agent scaffolds, you fill the core ·
-> `[YOU]` = you code it solo. Concept shown in parentheses, e.g. (jwt-auth).
+> `[YOU]` = you code it solo. Leaf shown in parentheses, e.g. (observability/span-instrumentation).
 ```
 
 ### Task Organization

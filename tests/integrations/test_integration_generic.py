@@ -16,6 +16,7 @@ class TestGenericIntegration:
 
     def test_registered(self):
         from specify_cli.integrations import INTEGRATION_REGISTRY
+
         assert "generic" in INTEGRATION_REGISTRY
 
     def test_is_markdown_integration(self):
@@ -63,11 +64,14 @@ class TestGenericIntegration:
         i = get_integration("generic")
         m = IntegrationManifest("generic", tmp_path)
         created = i.setup(
-            tmp_path, m,
+            tmp_path,
+            m,
             parsed_options={"commands_dir": ".myagent/commands"},
         )
         expected_dir = tmp_path / ".myagent" / "commands"
-        assert expected_dir.exists(), f"Expected directory {expected_dir} was not created"
+        assert expected_dir.exists(), (
+            f"Expected directory {expected_dir} was not created"
+        )
         cmd_files = [f for f in created if "scripts" not in f.parts]
         assert len(cmd_files) > 0, "No command files were created"
         for f in cmd_files:
@@ -79,7 +83,8 @@ class TestGenericIntegration:
         i = get_integration("generic")
         m = IntegrationManifest("generic", tmp_path)
         created = i.setup(
-            tmp_path, m,
+            tmp_path,
+            m,
             parsed_options={"commands_dir": ".custom/cmds"},
         )
         cmd_files = [f for f in created if "scripts" not in f.parts]
@@ -92,7 +97,8 @@ class TestGenericIntegration:
         i = get_integration("generic")
         m = IntegrationManifest("generic", tmp_path)
         created = i.setup(
-            tmp_path, m,
+            tmp_path,
+            m,
             parsed_options={"commands_dir": ".custom/cmds"},
         )
         cmd_files = [f for f in created if "scripts" not in f.parts]
@@ -101,13 +107,16 @@ class TestGenericIntegration:
             assert "{SCRIPT}" not in content, f"{f.name} has unprocessed {{SCRIPT}}"
             assert "__AGENT__" not in content, f"{f.name} has unprocessed __AGENT__"
             assert "{ARGS}" not in content, f"{f.name} has unprocessed {{ARGS}}"
-            assert "__SPECKIT_COMMAND_" not in content, f"{f.name} has unprocessed __SPECKIT_COMMAND_*__"
+            assert "__SPECKIT_COMMAND_" not in content, (
+                f"{f.name} has unprocessed __SPECKIT_COMMAND_*__"
+            )
 
     def test_all_files_tracked_in_manifest(self, tmp_path):
         i = get_integration("generic")
         m = IntegrationManifest("generic", tmp_path)
         created = i.setup(
-            tmp_path, m,
+            tmp_path,
+            m,
             parsed_options={"commands_dir": ".custom/cmds"},
         )
         for f in created:
@@ -118,7 +127,8 @@ class TestGenericIntegration:
         i = get_integration("generic")
         m = IntegrationManifest("generic", tmp_path)
         created = i.install(
-            tmp_path, m,
+            tmp_path,
+            m,
             parsed_options={"commands_dir": ".custom/cmds"},
         )
         assert len(created) > 0
@@ -133,7 +143,8 @@ class TestGenericIntegration:
         i = get_integration("generic")
         m = IntegrationManifest("generic", tmp_path)
         created = i.install(
-            tmp_path, m,
+            tmp_path,
+            m,
             parsed_options={"commands_dir": ".custom/cmds"},
         )
         m.save()
@@ -151,7 +162,8 @@ class TestGenericIntegration:
             i = get_integration("generic")
             m = IntegrationManifest("generic", project)
             created = i.setup(
-                project, m,
+                project,
+                m,
                 parsed_options={"commands_dir": path},
             )
             expected = project / path
@@ -201,11 +213,20 @@ class TestGenericIntegration:
         """--integration generic without --ai-commands-dir should fail."""
         from typer.testing import CliRunner
         from specify_cli import app
+
         runner = CliRunner()
-        result = runner.invoke(app, [
-            "init", str(tmp_path / "test-generic"), "--integration", "generic",
-            "--script", "sh", "--no-git",
-        ])
+        result = runner.invoke(
+            app,
+            [
+                "init",
+                str(tmp_path / "test-generic"),
+                "--integration",
+                "generic",
+                "--script",
+                "sh",
+                "--no-git",
+            ],
+        )
         # Generic requires --commands-dir / --ai-commands-dir
         # The integration path validates via setup()
         assert result.exit_code != 0
@@ -221,11 +242,21 @@ class TestGenericIntegration:
         old_cwd = os.getcwd()
         try:
             os.chdir(project)
-            result = CliRunner().invoke(app, [
-                "init", "--here", "--integration", "generic",
-                "--ai-commands-dir", ".myagent/commands",
-                "--script", "sh", "--no-git",
-            ], catch_exceptions=False)
+            result = CliRunner().invoke(
+                app,
+                [
+                    "init",
+                    "--here",
+                    "--integration",
+                    "generic",
+                    "--ai-commands-dir",
+                    ".myagent/commands",
+                    "--script",
+                    "sh",
+                    "--no-git",
+                ],
+                catch_exceptions=False,
+            )
         finally:
             os.chdir(old_cwd)
         assert result.exit_code == 0
@@ -242,47 +273,59 @@ class TestGenericIntegration:
         old_cwd = os.getcwd()
         try:
             os.chdir(project)
-            result = CliRunner().invoke(app, [
-                "init", "--here", "--integration", "generic",
-                "--ai-commands-dir", ".myagent/commands",
-                "--script", "sh", "--no-git",
-            ], catch_exceptions=False)
+            result = CliRunner().invoke(
+                app,
+                [
+                    "init",
+                    "--here",
+                    "--integration",
+                    "generic",
+                    "--ai-commands-dir",
+                    ".myagent/commands",
+                    "--script",
+                    "sh",
+                    "--no-git",
+                ],
+                catch_exceptions=False,
+            )
         finally:
             os.chdir(old_cwd)
         assert result.exit_code == 0, f"init failed: {result.output}"
         actual = sorted(
-            p.relative_to(project).as_posix()
-            for p in project.rglob("*") if p.is_file()
+            p.relative_to(project).as_posix() for p in project.rglob("*") if p.is_file()
         )
-        expected = sorted([
-            "AGENTS.md",
-            ".myagent/commands/speckit.analyze.md",
-            ".myagent/commands/speckit.checklist.md",
-            ".myagent/commands/speckit.clarify.md",
-            ".myagent/commands/speckit.constitution.md",
-            ".myagent/commands/speckit.implement.md",
-            ".myagent/commands/speckit.plan.md",
-            ".myagent/commands/speckit.specify.md",
-            ".myagent/commands/speckit.tasks.md",
-            ".myagent/commands/speckit.taskstoissues.md",
-            ".specify/init-options.json",
-            ".specify/integration.json",
-            ".specify/integrations/generic.manifest.json",
-            ".specify/integrations/speckit.manifest.json",
-            ".specify/memory/constitution.md",
-            ".specify/scripts/bash/check-prerequisites.sh",
-            ".specify/scripts/bash/common.sh",
-            ".specify/scripts/bash/create-new-feature.sh",
-            ".specify/scripts/bash/setup-plan.sh",
-            ".specify/scripts/bash/setup-tasks.sh",
-            ".specify/templates/checklist-template.md",
-            ".specify/templates/constitution-template.md",
-            ".specify/templates/plan-template.md",
-            ".specify/templates/spec-template.md",
-            ".specify/templates/tasks-template.md",
-            ".specify/workflows/speckit/workflow.yml",
-            ".specify/workflows/workflow-registry.json",
-        ])
+        expected = sorted(
+            [
+                "AGENTS.md",
+                ".myagent/commands/speckit.analyze.md",
+                ".myagent/commands/speckit.checklist.md",
+                ".myagent/commands/speckit.clarify.md",
+                ".myagent/commands/speckit.constitution.md",
+                ".myagent/commands/speckit.implement.md",
+                ".myagent/commands/speckit.plan.md",
+                ".myagent/commands/speckit.knowledge-tree.md",
+                ".myagent/commands/speckit.specify.md",
+                ".myagent/commands/speckit.tasks.md",
+                ".myagent/commands/speckit.taskstoissues.md",
+                ".specify/init-options.json",
+                ".specify/integration.json",
+                ".specify/integrations/generic.manifest.json",
+                ".specify/integrations/speckit.manifest.json",
+                ".specify/memory/constitution.md",
+                ".specify/scripts/bash/check-prerequisites.sh",
+                ".specify/scripts/bash/common.sh",
+                ".specify/scripts/bash/create-new-feature.sh",
+                ".specify/scripts/bash/setup-plan.sh",
+                ".specify/scripts/bash/setup-tasks.sh",
+                ".specify/templates/checklist-template.md",
+                ".specify/templates/constitution-template.md",
+                ".specify/templates/plan-template.md",
+                ".specify/templates/spec-template.md",
+                ".specify/templates/tasks-template.md",
+                ".specify/workflows/speckit/workflow.yml",
+                ".specify/workflows/workflow-registry.json",
+            ]
+        )
         assert actual == expected, (
             f"Missing: {sorted(set(expected) - set(actual))}\n"
             f"Extra: {sorted(set(actual) - set(expected))}"
@@ -298,47 +341,59 @@ class TestGenericIntegration:
         old_cwd = os.getcwd()
         try:
             os.chdir(project)
-            result = CliRunner().invoke(app, [
-                "init", "--here", "--integration", "generic",
-                "--ai-commands-dir", ".myagent/commands",
-                "--script", "ps", "--no-git",
-            ], catch_exceptions=False)
+            result = CliRunner().invoke(
+                app,
+                [
+                    "init",
+                    "--here",
+                    "--integration",
+                    "generic",
+                    "--ai-commands-dir",
+                    ".myagent/commands",
+                    "--script",
+                    "ps",
+                    "--no-git",
+                ],
+                catch_exceptions=False,
+            )
         finally:
             os.chdir(old_cwd)
         assert result.exit_code == 0, f"init failed: {result.output}"
         actual = sorted(
-            p.relative_to(project).as_posix()
-            for p in project.rglob("*") if p.is_file()
+            p.relative_to(project).as_posix() for p in project.rglob("*") if p.is_file()
         )
-        expected = sorted([
-            "AGENTS.md",
-            ".myagent/commands/speckit.analyze.md",
-            ".myagent/commands/speckit.checklist.md",
-            ".myagent/commands/speckit.clarify.md",
-            ".myagent/commands/speckit.constitution.md",
-            ".myagent/commands/speckit.implement.md",
-            ".myagent/commands/speckit.plan.md",
-            ".myagent/commands/speckit.specify.md",
-            ".myagent/commands/speckit.tasks.md",
-            ".myagent/commands/speckit.taskstoissues.md",
-            ".specify/init-options.json",
-            ".specify/integration.json",
-            ".specify/integrations/generic.manifest.json",
-            ".specify/integrations/speckit.manifest.json",
-            ".specify/memory/constitution.md",
-            ".specify/scripts/powershell/check-prerequisites.ps1",
-            ".specify/scripts/powershell/common.ps1",
-            ".specify/scripts/powershell/create-new-feature.ps1",
-            ".specify/scripts/powershell/setup-plan.ps1",
-            ".specify/scripts/powershell/setup-tasks.ps1",
-            ".specify/templates/checklist-template.md",
-            ".specify/templates/constitution-template.md",
-            ".specify/templates/plan-template.md",
-            ".specify/templates/spec-template.md",
-            ".specify/templates/tasks-template.md",
-            ".specify/workflows/speckit/workflow.yml",
-            ".specify/workflows/workflow-registry.json",
-        ])
+        expected = sorted(
+            [
+                "AGENTS.md",
+                ".myagent/commands/speckit.analyze.md",
+                ".myagent/commands/speckit.checklist.md",
+                ".myagent/commands/speckit.clarify.md",
+                ".myagent/commands/speckit.constitution.md",
+                ".myagent/commands/speckit.implement.md",
+                ".myagent/commands/speckit.plan.md",
+                ".myagent/commands/speckit.knowledge-tree.md",
+                ".myagent/commands/speckit.specify.md",
+                ".myagent/commands/speckit.tasks.md",
+                ".myagent/commands/speckit.taskstoissues.md",
+                ".specify/init-options.json",
+                ".specify/integration.json",
+                ".specify/integrations/generic.manifest.json",
+                ".specify/integrations/speckit.manifest.json",
+                ".specify/memory/constitution.md",
+                ".specify/scripts/powershell/check-prerequisites.ps1",
+                ".specify/scripts/powershell/common.ps1",
+                ".specify/scripts/powershell/create-new-feature.ps1",
+                ".specify/scripts/powershell/setup-plan.ps1",
+                ".specify/scripts/powershell/setup-tasks.ps1",
+                ".specify/templates/checklist-template.md",
+                ".specify/templates/constitution-template.md",
+                ".specify/templates/plan-template.md",
+                ".specify/templates/spec-template.md",
+                ".specify/templates/tasks-template.md",
+                ".specify/workflows/speckit/workflow.yml",
+                ".specify/workflows/workflow-registry.json",
+            ]
+        )
         assert actual == expected, (
             f"Missing: {sorted(set(expected) - set(actual))}\n"
             f"Extra: {sorted(set(actual) - set(expected))}"

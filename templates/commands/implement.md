@@ -139,31 +139,39 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **Task phases**: Setup, Tests, Core, Integration, Polish
    - **Task dependencies**: Sequential vs parallel execution rules
    - **Task details**: ID, description, file paths, parallel markers [P]
-   - **Owner mode**: `[AGENT]`, `[YOU:guided]`, or `[YOU]` on each task, plus the `(concept)` tag (see Adaptive Learning Modes below). If a task has no owner label (e.g. tasks.md predates adaptive ownership), read `FEATURE_DIR/skill-assessment.md` and classify it yourself with the same matrix; if no assessment exists either, treat concepts as `novice` (lean toward `[AGENT]` worked examples) and say so.
+   - **Owner mode**: `[AGENT]`, `[YOU:guided]`, or `[YOU]` on each task, plus the `(<family>/<leaf>)` tag (see Adaptive Learning Modes below). If a task has no owner label (e.g. tasks.md predates adaptive ownership), read `FEATURE_DIR/skill-assessment.md` and classify it yourself with the same matrix; if no assessment exists either, treat leaves as `implementation: unproven` (lean toward `[YOU:guided]` on-ramps for simple tasks, `[AGENT]` worked examples otherwise) and say so.
    - **Execution flow**: Order and dependency requirements
 
 ### Adaptive Learning Modes (pair-speckit)
 
 This project teaches while it builds, with scaffolding that fades as mastery grows. Each task's owner mode decides how it is implemented:
 
-- **`[AGENT]` (worked example)**: You implement it. If the task targets a concept the user is still learning (novice level / tag present), implement it as a **worked example**: code it AND narrate the key choices with a `★ Insight` block so the user learns by watching. For pure boilerplate/config/tooling with no concept tag, just implement it normally.
+- **`[AGENT]` (worked example)**: You implement it. If the task's leaf has `understanding` shaky/unknown (tag present), implement it as a **worked example**: code it AND narrate the key choices with a `★ Insight` block so the user learns by watching. For pure boilerplate/config/tooling with no leaf tag, just implement it normally.
 
 - **`[YOU:guided]` (guided completion)**: A scaffolded contribution. Do NOT write the core yourself. Instead:
   1. Create/open the file and build ALL surrounding context (imports, types, neighboring code), and implement the hard/peripheral parts yourself.
   2. Leave a precise, well-commented `# TODO(you):` gap for the **accessible core** (≈5-10 lines) — the part within reach of the user's current level.
   3. Add a `★ Insight` explaining what to do and the trade-offs to weigh.
   4. **STOP and hand control to the user**; wait for their input.
-  5. Review their code briefly (correctness, edge cases), offer one optional improvement insight, then continue. Never silently rewrite their contribution.
+  5. Review their code briefly (correctness, edge cases), offer one optional improvement insight, then run the **production-quality pass** below before continuing. Never silently rewrite the *logic* of their contribution.
 
-- **`[YOU]` (autonomous)**: The user implements it solo. Provide the task, the target file, and minimal context (no worked solution). Add at most a one-line pointer if truly needed. **STOP and wait.** When they are done, review lightly and continue.
+- **`[YOU]` (autonomous)**: The user implements it solo. Provide the task, the target file, and minimal context (no worked solution). Add at most a one-line pointer if truly needed. **STOP and wait.** When they are done, review lightly, run the **production-quality pass** below, then continue.
 
 Never batch past a `[YOU]` or `[YOU:guided]` task: stop at each one and wait for the user's contribution before marking it done. If several are independent you may prepare them together, but still pause for each.
+
+**Production-quality pass (after every `[YOU]` / `[YOU:guided]` contribution).** The user's code is now correct, but exercise code is not production code. Once their contribution works and you have reviewed it, do a cleanup pass on that file so what lands in the repo matches the project's standards:
+
+- **Strip the scaffolding**: remove the `# TODO(you):` markers, any `★ Insight` teaching comments, and stray debugging/exploration comments left from the exercise. Production comments explain *why*, never *what was learned*.
+- **Rename for clarity**: align variables, functions, and types with the project's existing naming conventions and the neighboring code.
+- **Restructure if needed**: extract a helper, collapse duplication, fix ordering/error handling, apply the formatter/linter — whatever the rest of the codebase would expect of this file.
+- **Preserve their approach**: keep the algorithm and design *they* chose. This pass hardens their solution; it does not replace it with yours. If their approach is genuinely unworkable for production, say so explicitly and discuss it rather than silently swapping it out.
+- **Make the pass visible**: state in one or two lines what you changed and why (e.g. "Production pass: removed the TODO scaffold, renamed `tmp` → `pendingSpans`, extracted `flushBatch()` to match the exporter pattern."). The gap between "it works" and "it ships" is itself part of the learning — surface it, don't hide it.
 
 6. Execute implementation following the task plan:
    - **Phase-by-phase execution**: Complete each phase before moving to the next
    - **Respect dependencies**: Run sequential tasks in order, parallel tasks [P] can run together  
    - **Follow TDD approach**: Execute test tasks before their corresponding implementation tasks
-   - **Honor owner modes**: Implement `[AGENT]` tasks (as worked examples when a concept is being learned); for `[YOU:guided]`/`[YOU]` tasks, prepare and pause per the Adaptive Learning Modes above
+   - **Honor owner modes**: Implement `[AGENT]` tasks (as worked examples when the leaf's understanding is shaky/unknown); for `[YOU:guided]`/`[YOU]` tasks, prepare and pause per the Adaptive Learning Modes above
    - **File-based coordination**: Tasks affecting the same files must run sequentially
    - **Validation checkpoints**: Verify each phase completion before proceeding
 
@@ -181,7 +189,7 @@ Never batch past a `[YOU]` or `[YOU:guided]` task: stop at each one and wait for
    - Provide clear error messages with context for debugging
    - Suggest next steps if implementation cannot proceed
    - **IMPORTANT** For completed tasks, make sure to mark the task off as [X] in the tasks file.
-   - **For `[YOU]`/`[YOU:guided]` tasks**: only mark `[X]` after the user has actually written their contribution — never auto-complete it on their behalf.
+   - **For `[YOU]`/`[YOU:guided]` tasks**: only mark `[X]` after the user has actually written their contribution AND you have run the production-quality pass on it — never auto-complete it on their behalf, and never leave exercise scaffolding (`# TODO(you):`, `★ Insight` comments) in shipped code.
 
 9. Completion validation:
    - Verify all required tasks are completed
@@ -190,15 +198,15 @@ Never batch past a `[YOU]` or `[YOU:guided]` task: stop at each one and wait for
    - Confirm the implementation follows the technical plan
    - Report final status with summary of completed work
 
-10. **Update the learner profile** (pair-speckit adaptive learning): After the feature is complete, reward the practice the user actually did so support fades next time.
-   - Read `.specify/learner-profile.json` (schema defined in `__SPECKIT_COMMAND_PLAN__`). Create it if missing.
-   - For each concept that had a `[YOU]` or `[YOU:guided]` task the user **completed successfully** (their code worked, possibly after minor review):
-     - `intermediate` with `quiz_correct: true` → promote to `proficient`.
-     - `intermediate` without a prior correct quiz → stay `intermediate` but record the successful contribution (a quiz pass next feature will then promote it).
-     - `novice` → promote to `intermediate` (guided practice succeeded).
-     - Increment `contributions`, append a `history` entry (`source: "contribution"`, `result: "completed"`), set `last_updated`.
-   - Do NOT promote concepts the user struggled with or that you ended up completing for them; leave those for more practice next feature.
-   - Report a one-line profile delta, e.g. `Profile: jwt-auth novice→intermediate, sql-transactions intermediate→proficient.` This is how the next feature's tasks shift toward more autonomy.
+10. **Update the learner profile** (pair-speckit adaptive learning): After the feature is complete, reward the practice the user actually did so support fades next time. **Writing working code is the ONLY way to advance the `implementation` axis** — this is the procedural signal a quiz can never provide.
+   - Read `.specify/learner-profile.json` (schema v2 defined in `__SPECKIT_COMMAND_PLAN__`; if it is still in the old v1 format, archive-and-migrate exactly as `__SPECKIT_COMMAND_PLAN__` specifies before updating). Create it if missing.
+   - For each **leaf** that had a `[YOU]` or `[YOU:guided]` task the user **completed successfully** (their code worked, possibly after minor review), advance `implementation` — but mastery requires **spaced repetition**, not a single win (learning a thing once is not acquiring it):
+     - `unproven` → `emerging` (first proven contribution on this leaf).
+     - `emerging` → `proven` **only if this is a spaced second success** — i.e. the contribution that granted `emerging` was on an *earlier* feature (compare the current feature dir's numeric prefix to `memory.last_practiced_feature`'s). If `emerging` was granted **this same feature**, stay `emerging`; the leaf is consolidated next time it recurs. This is what makes `proven` mean "did it, then did it again later", not "did it once".
+     - `proven` → stays `proven`. Then **update the spaced-repetition `memory` block** (FSRS-lite): if absent, create it (`stability_days: 3`, `reps: 1`); if present, grow it when the leaf was `due` for this feature (`stability_days ×= 2.5`, `reps += 1`) — a successful refresher *is* the spaced rep that reconsolidates it. Always set `last_practiced` = today and `last_practiced_feature` = current feature dir.
+     - Increment `contributions`, append a `history` entry (`source: "contribution"` — or `source: "review"` if it completed a `due`/refresher task, `result: "completed"`), set `last_updated`. Do NOT touch `understanding` here.
+   - Do NOT advance leaves the user struggled with or that you ended up completing for them: leave `implementation` untouched and **reset `memory.stability_days` to 3** (a lapse re-shortens the interval so it resurfaces sooner) for more practice next feature.
+   - Report a one-line profile delta, e.g. `Profile: observability/span-instrumentation unproven→emerging; config/layered-sources emerging→proven (spaced 2nd success); auth/token-refresh stability 3→7.5d, rep 2 (implementation axis).` This is how the next feature's tasks shift toward more autonomy.
 
 Note: This command assumes a complete task breakdown exists in tasks.md. If tasks are incomplete or missing, suggest running `__SPECKIT_COMMAND_TASKS__` first to regenerate the task list.
 

@@ -1,7 +1,7 @@
 # Quick Start Guide
 
 > [!NOTE]
-> **🍴 This is pair-speckit, a personal learning fork of [github/spec-kit](https://github.com/github/spec-kit).** The guide below is inherited from upstream and describes the base Spec Kit. This fork adds a per-concept skill quiz in `/speckit-plan`, adaptive 3-tier task ownership, `learning`/`production` project modes, and a SessionStart learning hook. See the [pair-speckit section in the README](../README.md#-pair-speckit--personal-learning-fork) for what differs.
+> **🍴 This is pair-speckit, a personal learning fork of [github/spec-kit](https://github.com/github/spec-kit).** The guide below is inherited from upstream and describes the base Spec Kit. This fork adds a per-leaf, two-axis skill assessment in `/speckit-plan` (knowledge tree + certainty-based quiz for `understanding`, generation question for `implementation`, with an FSRS-lite spaced-repetition clock that resurfaces decayed leaves for review), adaptive 3-tier task ownership gated on the implementation axis, `learning`/`production` project modes, a SessionStart learning hook, and a `/speckit-knowledge-tree` command that bootstraps the knowledge tree from an existing project's code and docs. See the [pair-speckit section in the README](../README.md#-pair-speckit--personal-learning-fork) for what differs.
 >
 > **Command syntax**: this guide uses the generic dotted form (`/speckit.specify`). With the **Claude Code** integration — pair-speckit's primary target — the commands are installed as skills and invoked with a hyphen: `/speckit-specify`, `/speckit-plan`, `/speckit-tasks`, `/speckit-implement`, etc.
 

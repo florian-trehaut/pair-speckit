@@ -3,7 +3,7 @@
 # GitHub Spec Kit
 
 > [!NOTE]
-> **🍴 This is pair-speckit, a personal learning fork of [github/spec-kit](https://github.com/github/spec-kit).** The pages in this site are inherited from upstream and describe the base Spec Kit. This fork adapts the workflow for Claude Code's learning mode: a per-concept skill quiz in `/speckit-plan`, adaptive 3-tier task ownership (`[AGENT]`/`[YOU:guided]`/`[YOU]`), `learning`/`production` project modes, and a SessionStart learning hook. For what differs from upstream, see the [pair-speckit section in the README](../README.md#-pair-speckit--personal-learning-fork).
+> **🍴 This is pair-speckit, a personal learning fork of [github/spec-kit](https://github.com/github/spec-kit).** The pages in this site are inherited from upstream and describe the base Spec Kit. This fork adapts the workflow for Claude Code's learning mode: a per-leaf, two-axis skill assessment in `/speckit-plan` (knowledge tree + certainty-based quiz for `understanding`, generation question for `implementation`, with an FSRS-lite spaced-repetition clock that resurfaces decayed leaves for review), adaptive 3-tier task ownership gated on the implementation axis (`[AGENT]`/`[YOU:guided]`/`[YOU]`), `learning`/`production` project modes, a SessionStart learning hook, and a `/speckit-knowledge-tree` command that bootstraps the knowledge tree from an existing project's code and docs. For what differs from upstream, see the [pair-speckit section in the README](../README.md#-pair-speckit--personal-learning-fork).
 
 **Define what to build before building it — with any AI coding agent.**
 

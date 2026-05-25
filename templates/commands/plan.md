@@ -70,27 +70,71 @@ You **MUST** consider the user input before proceeding (if not empty).
    - Phase 1: Update agent context by running the agent script
    - Re-evaluate Constitution Check post-design
 
-4. **Skill Assessment** (pair-speckit adaptive learning): After the design artifacts exist (research.md, data-model.md, contracts/, quickstart.md) and before reporting, run a short per-concept quiz that measures how well the user masters the technical concepts THIS feature relies on.
+4. **Skill Assessment** (pair-speckit adaptive learning): After the design artifacts exist (research.md, data-model.md, contracts/, quickstart.md) and before reporting, assess how well the user masters the **leaf competencies** THIS feature relies on. The assessment separates two independent axes per competency:
+   - **`understanding`** (declarative — *do you grasp the idea?*): measured by an applied quiz with certainty-based marking. Drives **how much the agent explains**, never who codes.
+   - **`implementation`** (procedural — *have you proven you can build it?*): proven only by writing working code in `__SPECKIT_COMMAND_IMPLEMENT__`; a light early signal comes from a generation question. Drives **ownership** in `__SPECKIT_COMMAND_TASKS__`.
 
-   **First, ensure the learning mode is resolved**: read `.specify/pair-speckit.json`. If it is missing or invalid, ask the user to choose `production` (velocity first, agent does what you've mastered) vs `learning` (you code more to learn, even at the cost of velocity) — use a native multiple-choice tool when available — then persist `{"schema_version": 1, "learning_mode": "<choice>"}`. This setting is read by `__SPECKIT_COMMAND_TASKS__` to pick the ownership matrix.
- The result decides, in `__SPECKIT_COMMAND_TASKS__`, which work the agent generates and which the user codes — so the user keeps learning without getting blocked. This assessment is **diagnostic and never blocks** the workflow.
+   Recognition is not recall, and guessing a concept is not implementing it — so a passed quiz can raise `understanding` but can NEVER raise `implementation` or take a coding opportunity away from the user.
 
-   The model is grounded in the Zone of Proximal Development and the expertise-reversal effect: novices learn from worked examples (watching), intermediates from guided completion, and the proficient from solving alone. Support fades as mastery grows.
+   **First, ensure the learning mode is resolved**: read `.specify/pair-speckit.json`. If it is missing or invalid, ask the user to choose `production` (velocity first, agent does what you've mastered, you code the targeted learning gap) vs `learning` (you code more to learn, even at the cost of velocity) — use a native multiple-choice tool when available — then persist `{"schema_version": 1, "learning_mode": "<choice>"}`. This assessment is **diagnostic and never blocks** the workflow.
 
-   **4a. Identify key concepts**: From the plan + artifacts, extract **3-6 distinct technical concepts** this feature exercises (e.g. `jwt-auth`, `password-hashing`, `sql-transactions`, `async-concurrency`, `rest-pagination`, `state-machine`). Use short kebab-case slugs. Prefer concepts that map to real implementation tasks.
+   The model is grounded in the Zone of Proximal Development and the expertise-reversal effect: a worked example (watching) helps most on a HARD task or when understanding is shaky; on a SIMPLE task, guided doing builds procedural skill faster. Support fades as mastery grows.
 
-   **4b. Load the learner profile**: Read `.specify/learner-profile.json` if it exists (it carries levels earned on previous features). Schema (canonical — used by tasks/implement too):
+   **4a. Build/refresh the knowledge tree** (replaces flat concept slugs — a level on a broad concept like `observability` is meaningless):
+   1. From the plan + artifacts + the project's actual stack, identify the broad **families** this feature touches (e.g. `observability`, `event-sourcing`, `config`).
+   2. Read `.specify/knowledge-tree.json` (create `{"schema_version": 1, "families": {}}` if missing). Schema:
+
+      ```json
+      {
+        "schema_version": 1,
+        "families": {
+          "<family-slug>": {
+            "researched_at": "YYYY-MM-DD",
+            "project_context": "one line: how THIS project uses it (stack + scope)",
+            "source": "bootstrap|feature",
+            "sources": ["https://…"],
+            "leaves": {
+              "<leaf-slug>": {"summary": "…", "relevant": true, "evidence": "code|docs|planned", "introduced_feature": "<feature-dir>"}
+            }
+          }
+        }
+      }
+      ```
+
+      The tree may already be populated by `__SPECKIT_COMMAND_KNOWLEDGE_TREE__` (a project-wide bootstrap that scans existing code AND docs). Such families carry `"source": "bootstrap"` and leaves may have `"evidence": "docs"|"planned"` (described but not yet built) and `"introduced_feature": null`. **Reuse them** — do not re-research a family already covering this feature. (`source`/`evidence` are optional metadata; treat missing ones as `feature`/`code`.)
+
+   3. For each family that is **new or whose leaves do not cover what this feature does**, **online research is REQUIRED — do not decompose it from memory** (a domain you only think you know is exactly where the tree goes wrong):
+      - **Search the web** for how the domain is canonically broken down, and **anchor on an established framework when one exists** (e.g. SWECOM / SFIA for software-engineering competencies, the OWASP taxonomy for security, the official **library docs** — via context7 when available — for a specific crate/lib/framework). This avoids the "granularity trap": leaves grounded in a recognised taxonomy beat leaves invented on the spot.
+      - Decompose into canonical sub-competencies, then **prune to the project context** — keep only leaves coherent with the actual stack/feature, mark out-of-scope ones `"relevant": false` so they are never re-researched nor quizzed.
+      - **Record the `sources`** you used (URLs / framework names) on the family, and set `researched_at`.
+      - **If web tools are unavailable**, say so explicitly, decompose as best you can from library docs / model knowledge, and set `"researched_at": null` so the family is flagged for real research on the next run — never present an unresearched decomposition as authoritative.
+      - Families already present and covering the feature are **reused without any web call** (cache); persist new families (leaves + sources + `project_context`).
+   4. **Map the feature's tasks to leaves**, then select the **assessment set: at most 3-6 leaves total** that the feature's tasks actually exercise, prioritising leaves that are unassessed/stale in the profile and `implementation: unproven`. This caps friction. Leaves the feature touches but outside the set keep a conservative default (`understanding: unknown`, `implementation: unproven`) to be assessed in a later feature.
+
+   **4b. Load the learner profile** `.specify/learner-profile.json`. Keys are **leaf slugs** (`<family>/<leaf>`). Canonical schema (used by tasks/implement too):
 
    ```json
    {
-     "schema_version": 1,
+     "schema_version": 2,
      "concepts": {
-       "<concept-slug>": {
-         "level": "novice|intermediate|proficient",
-         "quiz_correct": false,
+       "<family>/<leaf>": {
+         "understanding": "unknown|shaky|solid",
+         "implementation": "unproven|emerging|proven",
+         "last_quiz": {
+           "feature": "<feature-dir>", "date": "YYYY-MM-DD",
+           "result": "correct|incorrect", "confidence": "sure|unsure",
+           "classification": "informed|guessed|misinformed|uninformed",
+           "generation": "can-produce|partial|cannot|not-asked"
+         },
          "contributions": 0,
+         "memory": {
+           "stability_days": 3,
+           "last_practiced": "YYYY-MM-DD",
+           "last_practiced_feature": "<feature-dir>",
+           "reps": 1
+         },
          "history": [
-           {"feature": "<feature-dir-name>", "date": "YYYY-MM-DD", "source": "quiz|contribution", "result": "correct|incorrect|completed"}
+           {"feature": "<feature-dir>", "date": "YYYY-MM-DD", "source": "quiz|contribution|migration|review", "result": "…"}
          ],
          "last_updated": "YYYY-MM-DD"
        }
@@ -98,53 +142,59 @@ You **MUST** consider the user input before proceeding (if not empty).
    }
    ```
 
-   If the file does not exist, create it with `{"schema_version": 1, "concepts": {}}`. Treat concepts absent from the profile as **novice** (first encounter).
+   The `memory` block is the **spaced-repetition state** (FSRS-lite, desired retention 0.9). It is `null`/absent until the leaf is first *consolidated* (a passed quiz raising `understanding` to `solid`, or a completed contribution). `stability_days` is the current review interval; `reps` counts spaced consolidations; `last_practiced_feature` is the feature dir at the last consolidation (its numeric prefix is the feature index, used for the hybrid clock).
 
-   **4c. Quiz one question per concept** (ONE at a time):
-   - Each question tests genuine understanding of the concept (why/what-if/trade-off), not trivia, and is grounded in this feature's artifacts where possible.
-   - **3-4 plausible options, exactly one correct.** Distractors are realistic misconceptions or rejected alternatives, never absurd.
-   - **Do NOT reveal the answer before the user picks.**
-   - **Rendering**: if you have a native multiple-choice question tool (e.g. Claude Code's `AskUserQuestion`), use it (you may batch the concept questions there). Otherwise render Markdown tables, one question at a time:
+   **Backward-compat / migration (run once, idempotent)** — before reading, inspect `schema_version`:
+   - Absent file → create `{"schema_version": 2, "concepts": {}}`.
+   - `schema_version` absent or `1` (old flat `level`/`quiz_correct` format) → **archive and restart fresh at leaf level**: move the entire old object under `_archived_v1`, then write `{"schema_version": 2, "concepts": {}, "_archived_v1": {…old…}}`. Rationale: old `understanding` is recognition-only (the signal this redesign distrusts), and a coarse `level` cannot be honestly split across leaves. Real coding evidence (`contributions`/`proficient`) is preserved in the archive; if the user knows a past contribution proves a specific leaf, they may hand-credit it. Note the migration in the report.
+   - `schema_version: 2` → read normally. A v2 leaf with **no `memory` block** (written before spaced repetition existed) is fine: leave it absent and initialize it on the next consolidation (do not retro-date practice). This is additive — no archive needed.
+   - Treat any leaf absent from the profile as first encounter (`understanding: unknown`, `implementation: unproven`, no `memory`).
 
-     ```markdown
-     **[concept-slug]**: [question]
+   **4b-bis. Compute retention status and partition the leaves** (spaced repetition — learning a thing once is not acquiring it; mastery decays without spaced practice). For every leaf the feature touches that already has a `memory` block, derive a status from two clocks (the **hybrid** basis — whichever fires first):
+   - **Calendar clock**: `days_elapsed = today − memory.last_practiced`. With desired retention fixed at 0.9, retrievability crosses 0.9 exactly when `days_elapsed = stability_days`, so the leaf is **due** when `days_elapsed ≥ memory.stability_days`. (No exponential to compute: the interval *is* `stability_days`.)
+   - **Feature clock**: `features_elapsed = (numeric prefix of current feature dir) − (numeric prefix of memory.last_practiced_feature)`. The leaf is **due** when `features_elapsed ≥ 3` (FEATURE_DUE_THRESHOLD). If a prefix is unparseable, use the calendar clock alone.
 
-     | Option | Answer |
-     |--------|--------|
-     | A | [option A] |
-     | B | [option B] |
-     | C | [option C] |
+   Classify each touched leaf:
+   - **`fresh`** — has a `memory` block and is **not** due on either clock → trust the profile, do **not** re-quiz it. This is what keeps the budget constant as the profile grows.
+   - **`due`** — has a `memory` block and is due on at least one clock → must be re-surfaced for a light review even though it was once mastered.
+   - **`new`** — no `memory` block (never consolidated) → assess normally.
 
-     _Reply with the option letter._
-     ```
+   Then build the **assessment set (≤3-6 leaves, see 4a.4)** from `new` + `due` leaves only, prioritising: `misinformed`-flagged > most-overdue `due` (largest `days_elapsed − stability_days`, or largest `features_elapsed`) > `new` at `implementation: unproven`. Cap `due` reviews at **3 per run** so resurfacing never floods a feature; any remaining `due` leaves roll to the next feature (still flagged in the artifact). `fresh` leaves are listed in the artifact with their status but are not quizzed.
 
-   - **After each answer** give brief feedback with a `★ Insight` (correct → reinforce WHY + one consequence; incorrect → give the correct answer, explain, point to the artifact). Clear misunderstandings before moving on. Never shame a wrong answer.
+   **4c. Quiz the assessment set** (ONE leaf at a time, native multiple-choice tool such as `AskUserQuestion` when available; otherwise Markdown tables):
+   - **Applied, not trivia**: each question tests application of the leaf (what-breaks-if / spot-the-bug / order-the-steps / which-implementation-is-correct-and-why), grounded in this feature's artifacts. **3-4 plausible options, exactly one correct**, distractors are realistic misconceptions. Do NOT reveal the answer before the user picks.
+   - **Certainty-Based Marking**: immediately after each answer, ask the user's confidence — `Sure` / `Unsure` (one tap). This classifies the response: correct+sure = `informed`, correct+unsure = `guessed`, incorrect+sure = `misinformed`, incorrect+unsure = `uninformed`.
+   - **Generation question (only for leaves at `implementation: unproven`)**: one short free-text prompt — "in one line / pseudo-code, how would you approach it?" Grade it `can-produce` (coherent approach) / `partial` / `cannot`. This is the earliest procedural signal.
+   - **After each answer** give brief `★ Insight` feedback (correct → reinforce WHY + one consequence; incorrect → correct answer + explanation + artifact pointer). Never shame a wrong answer.
 
-   **4d. Update levels** (apply per concept, max ±1 step per quiz):
-   - First encounter (not in profile): correct → `intermediate`; incorrect → `novice`.
-   - `novice` + correct → `intermediate`; `novice` + incorrect → `novice`.
-   - `intermediate` + correct → `proficient` *candidate* (set `quiz_correct: true`; full `proficient` is confirmed only once a `[YOU]`/`[YOU:guided]` contribution on this concept succeeds in implement); `intermediate` + incorrect → `intermediate`.
-   - `proficient` + incorrect → `intermediate` (regression by one step); `proficient` + correct → `proficient`.
-   - Append a `history` entry (`source: "quiz"`) and set `last_updated`. Write `.specify/learner-profile.json` back.
+   **4d. Update the two axes** (per leaf; the quiz NEVER touches `implementation`):
+   - `understanding` (max ±1 step): `informed` → toward `solid`; `guessed` → **unchanged** (a lucky recognition is not understanding); `misinformed` → `shaky` and flag the leaf for a worked example next (dangerous overconfidence); `uninformed` → `shaky`/`unknown`, no penalty.
+   - `implementation`: only the **generation** signal may move it here, softly — `can-produce` → `unproven` becomes `emerging` (this lets tasks pick `[YOU]` instead of `[YOU:guided]` on a simple task); `partial`/`cannot` → stay `unproven`. Full `proven` is earned only by a completed contribution in `__SPECKIT_COMMAND_IMPLEMENT__`.
+   - **Spaced-repetition `memory` update** (FSRS-lite):
+     - A quiz that **consolidates** the leaf (an `informed` answer keeping/raising `understanding` to `solid`) is a successful spaced rep: if there is no `memory` block, create one with `stability_days: 3`, `reps: 1`; if there is one and the leaf was **`due`**, grow it — `stability_days ×= 2.5` (GROWTH_FACTOR), `reps += 1`. Always set `last_practiced` = today and `last_practiced_feature` = current feature dir.
+     - A **`due` leaf that lapses** (`misinformed`/`uninformed` on review) resets `stability_days` to 3 (re-learn from a short interval); the `understanding` demotion above still applies.
+     - Reviewing a `fresh` leaf early (not due) does NOT grow stability — only on-or-after-due reps count, to avoid interval inflation. (You normally won't, since `fresh` leaves aren't quizzed.)
+   - Record `last_quiz`, append a `history` entry (`source: "quiz"`, or `source: "review"` when the leaf was `due`), set `last_updated`, write the profile back.
 
-   **4e. Write the assessment artifact** `FEATURE_DIR/skill-assessment.md` so tasks/implement can read it:
+   **4e. Write the assessment artifact** `FEATURE_DIR/skill-assessment.md` (grouped by family) so tasks/implement can read it:
 
    ```markdown
    # Skill Assessment: [FEATURE NAME]
-   **Date**: YYYY-MM-DD
+   **Date**: YYYY-MM-DD · **Mode**: production|learning
 
-   | Concept | Level | Quiz | Recommended default mode |
-   |---------|-------|------|--------------------------|
-   | jwt-auth | novice | ✗ | [AGENT] worked example (watch + learn) |
-   | sql-transactions | intermediate | ✓ | [YOU:guided] completion |
-   | rest-pagination | proficient | ✓ | [YOU] autonomous |
-
-   > Modes: [AGENT] = agent codes and explains (worked example) · [YOU:guided] = agent prepares, you fill the core · [YOU] = you code it solo. Final per-task mode is set by /speckit-tasks crossing concept level with task complexity.
+   ## [family]
+   | Leaf | Understanding | Implementation | Retention | Generation | Recommended on-ramp |
+   |------|---------------|----------------|-----------|------------|---------------------|
+   | observability/structured-logging | solid | proven | fresh | n/a | [AGENT] (mastered) |
+   | observability/span-instrumentation | shaky | unproven | new | partial | [YOU:guided] simplest task (on-ramp) |
+   | config/layered-sources | solid | proven | **due** | n/a | refresher rung (spaced review) |
    ```
 
-   - **If the feature exercises no concept with real learning value**, say so in one line and skip the quiz (still write a minimal assessment noting "no assessed concepts").
+   > Ownership is gated on `implementation`; `understanding` only sets how much the agent explains. The **Retention** column (`new`/`fresh`/`due`) tells `__SPECKIT_COMMAND_TASKS__` which leaves need a refresher rung: a `due` leaf, even if `proven`, gets one re-practice task to reconsolidate it. Final per-task mode is set by `__SPECKIT_COMMAND_TASKS__` crossing `implementation` level with task complexity under the active mode.
+
+   - **If the feature exercises no leaf with real learning value**, say so in one line and skip the quiz (still write a minimal assessment noting "no assessed competencies").
    - **Formative, not blocking**: if an answer reveals the user disagrees with a recorded design decision, offer to revise the plan and re-evaluate the Constitution Check — but never halt over a wrong answer.
-   - End with a short tally, e.g. `Assessment: 4 concepts — 2 [AGENT], 1 [YOU:guided], 1 [YOU]; profile updated.`
+   - End with a short tally, e.g. `Assessment: 4 leaves — understanding 2 solid/1 shaky/1 unknown; implementation 1 proven/3 unproven; retention 1 due (config/layered-sources, refresher queued); tree refreshed; profile updated.`
 
 5. **Stop and report**: Command ends after Phase 2 planning. Report branch, IMPL_PLAN path, generated artifacts, and the skill-assessment summary.
 

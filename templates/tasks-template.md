@@ -13,12 +13,12 @@ description: "Task list template for feature implementation"
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 
-## Format: `[ID] [P?] [Story] [Owner] Description (concept)`
+## Format: `[ID] [P?] [Story] [Owner] Description (family/leaf)`
 
 - **[P]**: Can run in parallel (different files, no dependencies)
 - **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
-- **[Owner]** (adaptive, set from your skill assessment): `[AGENT]` = agent codes it (and explains, for concepts you're learning) · `[YOU:guided]` = agent scaffolds, you fill the core (≈5-10 lines) · `[YOU]` = you code it solo
-- **(concept)**: the dominant concept slug for `[YOU]`/`[YOU:guided]` tasks, e.g. `(jwt-auth)`, matching `skill-assessment.md`
+- **[Owner]** (adaptive, gated on each leaf's `implementation` axis from your skill assessment): `[AGENT]` = agent codes it (and explains, when your understanding is shaky) · `[YOU:guided]` = agent scaffolds, you fill the core (≈5-10 lines) · `[YOU]` = you code it solo
+- **(family/leaf)**: the dominant leaf-competency slug for `[YOU]`/`[YOU:guided]` tasks, e.g. `(observability/span-instrumentation)`, matching `skill-assessment.md`
 - Include exact file paths in descriptions
 
 ## Path Conventions
@@ -91,14 +91,14 @@ Examples of foundational tasks (adjust based on your project):
 
 ### Implementation for User Story 1
 
-<!-- Owner is set by crossing each concept's level (skill-assessment.md) with task complexity.
-     Examples below assume: [concept-a] novice, [concept-b] intermediate, [concept-c] proficient. -->
+<!-- Owner is set by crossing each leaf's `implementation` level (skill-assessment.md) with task complexity.
+     Examples below assume: [leaf-a] unproven, [leaf-b] emerging, [leaf-c] proven. -->
 
 - [ ] T012 [P] [US1] [AGENT] Create [Entity1] model in src/models/[entity1].py
 - [ ] T013 [P] [US1] [AGENT] Create [Entity2] model in src/models/[entity2].py
-- [ ] T014 [US1] [YOU:guided] Implement core logic of [Service] in src/services/[service].py (depends on T012, T013) ([concept-b])
-- [ ] T015 [US1] [AGENT] Implement [endpoint/feature] (worked example, explained) in src/[location]/[file].py ([concept-a])
-- [ ] T016 [US1] [YOU] Define validation rules and error-handling strategy in src/[location]/[file].py ([concept-c])
+- [ ] T014 [US1] [YOU:guided] Implement core logic of [Service] in src/services/[service].py (depends on T012, T013) ([leaf-b])
+- [ ] T015 [US1] [YOU:guided] Implement simplest rung (on-ramp) of [feature] in src/[location]/[file].py ([leaf-a])
+- [ ] T016 [US1] [YOU] Define validation rules and error-handling strategy in src/[location]/[file].py ([leaf-c])
 - [ ] T017 [US1] [AGENT] Add logging for user story 1 operations
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently
@@ -119,7 +119,7 @@ Examples of foundational tasks (adjust based on your project):
 ### Implementation for User Story 2
 
 - [ ] T020 [P] [US2] [AGENT] Create [Entity] model in src/models/[entity].py
-- [ ] T021 [US2] [YOU:guided] Implement core logic of [Service] in src/services/[service].py ([concept-b])
+- [ ] T021 [US2] [YOU:guided] Implement core logic of [Service] in src/services/[service].py ([leaf-b])
 - [ ] T022 [US2] [AGENT] Implement [endpoint/feature] in src/[location]/[file].py
 - [ ] T023 [US2] [AGENT] Integrate with User Story 1 components (if needed)
 
@@ -141,7 +141,7 @@ Examples of foundational tasks (adjust based on your project):
 ### Implementation for User Story 3
 
 - [ ] T026 [P] [US3] [AGENT] Create [Entity] model in src/models/[entity].py
-- [ ] T027 [US3] [YOU] Implement core logic of [Service] in src/services/[service].py ([concept-c])
+- [ ] T027 [US3] [YOU] Implement core logic of [Service] in src/services/[service].py ([leaf-c])
 - [ ] T028 [US3] [AGENT] Implement [endpoint/feature] in src/[location]/[file].py
 
 **Checkpoint**: All user stories should now be independently functional

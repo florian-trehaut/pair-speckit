@@ -25,6 +25,7 @@ class TestCopilotIntegration:
 
     def test_setup_creates_agent_md_files(self, tmp_path):
         from specify_cli.integrations.copilot import CopilotIntegration
+
         copilot = CopilotIntegration()
         m = IntegrationManifest("copilot", tmp_path)
         created = copilot.setup(tmp_path, m)
@@ -37,6 +38,7 @@ class TestCopilotIntegration:
 
     def test_setup_creates_companion_prompts(self, tmp_path):
         from specify_cli.integrations.copilot import CopilotIntegration
+
         copilot = CopilotIntegration()
         m = IntegrationManifest("copilot", tmp_path)
         created = copilot.setup(tmp_path, m)
@@ -49,6 +51,7 @@ class TestCopilotIntegration:
 
     def test_agent_and_prompt_counts_match(self, tmp_path):
         from specify_cli.integrations.copilot import CopilotIntegration
+
         copilot = CopilotIntegration()
         m = IntegrationManifest("copilot", tmp_path)
         created = copilot.setup(tmp_path, m)
@@ -58,6 +61,7 @@ class TestCopilotIntegration:
 
     def test_setup_creates_vscode_settings_new(self, tmp_path):
         from specify_cli.integrations.copilot import CopilotIntegration
+
         copilot = CopilotIntegration()
         assert copilot._vscode_settings_path() is not None
         m = IntegrationManifest("copilot", tmp_path)
@@ -69,11 +73,14 @@ class TestCopilotIntegration:
 
     def test_setup_merges_existing_vscode_settings(self, tmp_path):
         from specify_cli.integrations.copilot import CopilotIntegration
+
         copilot = CopilotIntegration()
         vscode_dir = tmp_path / ".vscode"
         vscode_dir.mkdir(parents=True)
         existing = {"editor.fontSize": 14, "custom.setting": True}
-        (vscode_dir / "settings.json").write_text(json.dumps(existing, indent=4), encoding="utf-8")
+        (vscode_dir / "settings.json").write_text(
+            json.dumps(existing, indent=4), encoding="utf-8"
+        )
         m = IntegrationManifest("copilot", tmp_path)
         created = copilot.setup(tmp_path, m)
         settings = tmp_path / ".vscode" / "settings.json"
@@ -85,6 +92,7 @@ class TestCopilotIntegration:
 
     def test_all_created_files_tracked_in_manifest(self, tmp_path):
         from specify_cli.integrations.copilot import CopilotIntegration
+
         copilot = CopilotIntegration()
         m = IntegrationManifest("copilot", tmp_path)
         created = copilot.setup(tmp_path, m)
@@ -94,6 +102,7 @@ class TestCopilotIntegration:
 
     def test_install_uninstall_roundtrip(self, tmp_path):
         from specify_cli.integrations.copilot import CopilotIntegration
+
         copilot = CopilotIntegration()
         m = IntegrationManifest("copilot", tmp_path)
         created = copilot.install(tmp_path, m)
@@ -107,6 +116,7 @@ class TestCopilotIntegration:
 
     def test_modified_file_survives_uninstall(self, tmp_path):
         from specify_cli.integrations.copilot import CopilotIntegration
+
         copilot = CopilotIntegration()
         m = IntegrationManifest("copilot", tmp_path)
         created = copilot.install(tmp_path, m)
@@ -119,37 +129,59 @@ class TestCopilotIntegration:
 
     def test_directory_structure(self, tmp_path):
         from specify_cli.integrations.copilot import CopilotIntegration
+
         copilot = CopilotIntegration()
         m = IntegrationManifest("copilot", tmp_path)
         copilot.setup(tmp_path, m)
         agents_dir = tmp_path / ".github" / "agents"
         assert agents_dir.is_dir()
         agent_files = sorted(agents_dir.glob("speckit.*.agent.md"))
-        assert len(agent_files) == 9
+        assert len(agent_files) == 10
         expected_commands = {
-            "analyze", "checklist", "clarify", "constitution",
-            "implement", "plan", "specify", "tasks", "taskstoissues",
+            "analyze",
+            "checklist",
+            "clarify",
+            "constitution",
+            "implement",
+            "plan",
+            "knowledge-tree",
+            "specify",
+            "tasks",
+            "taskstoissues",
         }
-        actual_commands = {f.name.removeprefix("speckit.").removesuffix(".agent.md") for f in agent_files}
+        actual_commands = {
+            f.name.removeprefix("speckit.").removesuffix(".agent.md")
+            for f in agent_files
+        }
         assert actual_commands == expected_commands
 
     def test_templates_are_processed(self, tmp_path):
         from specify_cli.integrations.copilot import CopilotIntegration
+
         copilot = CopilotIntegration()
         m = IntegrationManifest("copilot", tmp_path)
         copilot.setup(tmp_path, m)
         agents_dir = tmp_path / ".github" / "agents"
         for agent_file in agents_dir.glob("speckit.*.agent.md"):
             content = agent_file.read_text(encoding="utf-8")
-            assert "{SCRIPT}" not in content, f"{agent_file.name} has unprocessed {{SCRIPT}}"
-            assert "__AGENT__" not in content, f"{agent_file.name} has unprocessed __AGENT__"
-            assert "{ARGS}" not in content, f"{agent_file.name} has unprocessed {{ARGS}}"
-            assert "__SPECKIT_COMMAND_" not in content, f"{agent_file.name} has unprocessed __SPECKIT_COMMAND_*__"
+            assert "{SCRIPT}" not in content, (
+                f"{agent_file.name} has unprocessed {{SCRIPT}}"
+            )
+            assert "__AGENT__" not in content, (
+                f"{agent_file.name} has unprocessed __AGENT__"
+            )
+            assert "{ARGS}" not in content, (
+                f"{agent_file.name} has unprocessed {{ARGS}}"
+            )
+            assert "__SPECKIT_COMMAND_" not in content, (
+                f"{agent_file.name} has unprocessed __SPECKIT_COMMAND_*__"
+            )
             assert "\nscripts:\n" not in content
 
     def test_plan_references_correct_context_file(self, tmp_path):
         """The generated plan command must reference copilot's context file."""
         from specify_cli.integrations.copilot import CopilotIntegration
+
         copilot = CopilotIntegration()
         m = IntegrationManifest("copilot", tmp_path)
         copilot.setup(tmp_path, m)
@@ -165,57 +197,74 @@ class TestCopilotIntegration:
         """Every file produced by specify init --integration copilot --script sh."""
         from typer.testing import CliRunner
         from specify_cli import app
+
         project = tmp_path / "inventory-sh"
         project.mkdir()
         old_cwd = os.getcwd()
         try:
             os.chdir(project)
-            result = CliRunner().invoke(app, [
-                "init", "--here", "--integration", "copilot", "--script", "sh", "--no-git",
-            ], catch_exceptions=False)
+            result = CliRunner().invoke(
+                app,
+                [
+                    "init",
+                    "--here",
+                    "--integration",
+                    "copilot",
+                    "--script",
+                    "sh",
+                    "--no-git",
+                ],
+                catch_exceptions=False,
+            )
         finally:
             os.chdir(old_cwd)
         assert result.exit_code == 0
-        actual = sorted(p.relative_to(project).as_posix() for p in project.rglob("*") if p.is_file())
-        expected = sorted([
-            ".github/agents/speckit.analyze.agent.md",
-            ".github/agents/speckit.checklist.agent.md",
-            ".github/agents/speckit.clarify.agent.md",
-            ".github/agents/speckit.constitution.agent.md",
-            ".github/agents/speckit.implement.agent.md",
-            ".github/agents/speckit.plan.agent.md",
-            ".github/agents/speckit.specify.agent.md",
-            ".github/agents/speckit.tasks.agent.md",
-            ".github/agents/speckit.taskstoissues.agent.md",
-            ".github/prompts/speckit.analyze.prompt.md",
-            ".github/prompts/speckit.checklist.prompt.md",
-            ".github/prompts/speckit.clarify.prompt.md",
-            ".github/prompts/speckit.constitution.prompt.md",
-            ".github/prompts/speckit.implement.prompt.md",
-            ".github/prompts/speckit.plan.prompt.md",
-            ".github/prompts/speckit.specify.prompt.md",
-            ".github/prompts/speckit.tasks.prompt.md",
-            ".github/prompts/speckit.taskstoissues.prompt.md",
-            ".vscode/settings.json",
-            ".github/copilot-instructions.md",
-            ".specify/integration.json",
-            ".specify/init-options.json",
-            ".specify/integrations/copilot.manifest.json",
-            ".specify/integrations/speckit.manifest.json",
-            ".specify/scripts/bash/check-prerequisites.sh",
-            ".specify/scripts/bash/common.sh",
-            ".specify/scripts/bash/create-new-feature.sh",
-            ".specify/scripts/bash/setup-plan.sh",
-            ".specify/scripts/bash/setup-tasks.sh",
-            ".specify/templates/checklist-template.md",
-            ".specify/templates/constitution-template.md",
-            ".specify/templates/plan-template.md",
-            ".specify/templates/spec-template.md",
-            ".specify/templates/tasks-template.md",
-            ".specify/memory/constitution.md",
-            ".specify/workflows/speckit/workflow.yml",
-            ".specify/workflows/workflow-registry.json",
-        ])
+        actual = sorted(
+            p.relative_to(project).as_posix() for p in project.rglob("*") if p.is_file()
+        )
+        expected = sorted(
+            [
+                ".github/agents/speckit.analyze.agent.md",
+                ".github/agents/speckit.checklist.agent.md",
+                ".github/agents/speckit.clarify.agent.md",
+                ".github/agents/speckit.constitution.agent.md",
+                ".github/agents/speckit.implement.agent.md",
+                ".github/agents/speckit.plan.agent.md",
+                ".github/agents/speckit.knowledge-tree.agent.md",
+                ".github/agents/speckit.specify.agent.md",
+                ".github/agents/speckit.tasks.agent.md",
+                ".github/agents/speckit.taskstoissues.agent.md",
+                ".github/prompts/speckit.analyze.prompt.md",
+                ".github/prompts/speckit.checklist.prompt.md",
+                ".github/prompts/speckit.clarify.prompt.md",
+                ".github/prompts/speckit.constitution.prompt.md",
+                ".github/prompts/speckit.implement.prompt.md",
+                ".github/prompts/speckit.plan.prompt.md",
+                ".github/prompts/speckit.knowledge-tree.prompt.md",
+                ".github/prompts/speckit.specify.prompt.md",
+                ".github/prompts/speckit.tasks.prompt.md",
+                ".github/prompts/speckit.taskstoissues.prompt.md",
+                ".vscode/settings.json",
+                ".github/copilot-instructions.md",
+                ".specify/integration.json",
+                ".specify/init-options.json",
+                ".specify/integrations/copilot.manifest.json",
+                ".specify/integrations/speckit.manifest.json",
+                ".specify/scripts/bash/check-prerequisites.sh",
+                ".specify/scripts/bash/common.sh",
+                ".specify/scripts/bash/create-new-feature.sh",
+                ".specify/scripts/bash/setup-plan.sh",
+                ".specify/scripts/bash/setup-tasks.sh",
+                ".specify/templates/checklist-template.md",
+                ".specify/templates/constitution-template.md",
+                ".specify/templates/plan-template.md",
+                ".specify/templates/spec-template.md",
+                ".specify/templates/tasks-template.md",
+                ".specify/memory/constitution.md",
+                ".specify/workflows/speckit/workflow.yml",
+                ".specify/workflows/workflow-registry.json",
+            ]
+        )
         assert actual == expected, (
             f"Missing: {sorted(set(expected) - set(actual))}\n"
             f"Extra: {sorted(set(actual) - set(expected))}"
@@ -225,57 +274,74 @@ class TestCopilotIntegration:
         """Every file produced by specify init --integration copilot --script ps."""
         from typer.testing import CliRunner
         from specify_cli import app
+
         project = tmp_path / "inventory-ps"
         project.mkdir()
         old_cwd = os.getcwd()
         try:
             os.chdir(project)
-            result = CliRunner().invoke(app, [
-                "init", "--here", "--integration", "copilot", "--script", "ps", "--no-git",
-            ], catch_exceptions=False)
+            result = CliRunner().invoke(
+                app,
+                [
+                    "init",
+                    "--here",
+                    "--integration",
+                    "copilot",
+                    "--script",
+                    "ps",
+                    "--no-git",
+                ],
+                catch_exceptions=False,
+            )
         finally:
             os.chdir(old_cwd)
         assert result.exit_code == 0
-        actual = sorted(p.relative_to(project).as_posix() for p in project.rglob("*") if p.is_file())
-        expected = sorted([
-            ".github/agents/speckit.analyze.agent.md",
-            ".github/agents/speckit.checklist.agent.md",
-            ".github/agents/speckit.clarify.agent.md",
-            ".github/agents/speckit.constitution.agent.md",
-            ".github/agents/speckit.implement.agent.md",
-            ".github/agents/speckit.plan.agent.md",
-            ".github/agents/speckit.specify.agent.md",
-            ".github/agents/speckit.tasks.agent.md",
-            ".github/agents/speckit.taskstoissues.agent.md",
-            ".github/prompts/speckit.analyze.prompt.md",
-            ".github/prompts/speckit.checklist.prompt.md",
-            ".github/prompts/speckit.clarify.prompt.md",
-            ".github/prompts/speckit.constitution.prompt.md",
-            ".github/prompts/speckit.implement.prompt.md",
-            ".github/prompts/speckit.plan.prompt.md",
-            ".github/prompts/speckit.specify.prompt.md",
-            ".github/prompts/speckit.tasks.prompt.md",
-            ".github/prompts/speckit.taskstoissues.prompt.md",
-            ".vscode/settings.json",
-            ".github/copilot-instructions.md",
-            ".specify/integration.json",
-            ".specify/init-options.json",
-            ".specify/integrations/copilot.manifest.json",
-            ".specify/integrations/speckit.manifest.json",
-            ".specify/scripts/powershell/check-prerequisites.ps1",
-            ".specify/scripts/powershell/common.ps1",
-            ".specify/scripts/powershell/create-new-feature.ps1",
-            ".specify/scripts/powershell/setup-plan.ps1",
-            ".specify/scripts/powershell/setup-tasks.ps1",
-            ".specify/templates/checklist-template.md",
-            ".specify/templates/constitution-template.md",
-            ".specify/templates/plan-template.md",
-            ".specify/templates/spec-template.md",
-            ".specify/templates/tasks-template.md",
-            ".specify/memory/constitution.md",
-            ".specify/workflows/speckit/workflow.yml",
-            ".specify/workflows/workflow-registry.json",
-        ])
+        actual = sorted(
+            p.relative_to(project).as_posix() for p in project.rglob("*") if p.is_file()
+        )
+        expected = sorted(
+            [
+                ".github/agents/speckit.analyze.agent.md",
+                ".github/agents/speckit.checklist.agent.md",
+                ".github/agents/speckit.clarify.agent.md",
+                ".github/agents/speckit.constitution.agent.md",
+                ".github/agents/speckit.implement.agent.md",
+                ".github/agents/speckit.plan.agent.md",
+                ".github/agents/speckit.knowledge-tree.agent.md",
+                ".github/agents/speckit.specify.agent.md",
+                ".github/agents/speckit.tasks.agent.md",
+                ".github/agents/speckit.taskstoissues.agent.md",
+                ".github/prompts/speckit.analyze.prompt.md",
+                ".github/prompts/speckit.checklist.prompt.md",
+                ".github/prompts/speckit.clarify.prompt.md",
+                ".github/prompts/speckit.constitution.prompt.md",
+                ".github/prompts/speckit.implement.prompt.md",
+                ".github/prompts/speckit.plan.prompt.md",
+                ".github/prompts/speckit.knowledge-tree.prompt.md",
+                ".github/prompts/speckit.specify.prompt.md",
+                ".github/prompts/speckit.tasks.prompt.md",
+                ".github/prompts/speckit.taskstoissues.prompt.md",
+                ".vscode/settings.json",
+                ".github/copilot-instructions.md",
+                ".specify/integration.json",
+                ".specify/init-options.json",
+                ".specify/integrations/copilot.manifest.json",
+                ".specify/integrations/speckit.manifest.json",
+                ".specify/scripts/powershell/check-prerequisites.ps1",
+                ".specify/scripts/powershell/common.ps1",
+                ".specify/scripts/powershell/create-new-feature.ps1",
+                ".specify/scripts/powershell/setup-plan.ps1",
+                ".specify/scripts/powershell/setup-tasks.ps1",
+                ".specify/templates/checklist-template.md",
+                ".specify/templates/constitution-template.md",
+                ".specify/templates/plan-template.md",
+                ".specify/templates/spec-template.md",
+                ".specify/templates/tasks-template.md",
+                ".specify/memory/constitution.md",
+                ".specify/workflows/speckit/workflow.yml",
+                ".specify/workflows/workflow-registry.json",
+            ]
+        )
         assert actual == expected, (
             f"Missing: {sorted(set(expected) - set(actual))}\n"
             f"Extra: {sorted(set(actual) - set(expected))}"
@@ -286,12 +352,21 @@ class TestCopilotSkillsMode:
     """Tests for Copilot integration in --skills mode."""
 
     _SKILL_COMMANDS = [
-        "analyze", "checklist", "clarify", "constitution",
-        "implement", "plan", "specify", "tasks", "taskstoissues",
+        "analyze",
+        "checklist",
+        "clarify",
+        "constitution",
+        "implement",
+        "plan",
+        "knowledge-tree",
+        "specify",
+        "tasks",
+        "taskstoissues",
     ]
 
     def _make_copilot(self):
         from specify_cli.integrations.copilot import CopilotIntegration
+
         return CopilotIntegration()
 
     def _setup_skills(self, copilot, tmp_path):
@@ -447,7 +522,9 @@ class TestCopilotSkillsMode:
             assert "{SCRIPT}" not in content, f"{f.name} has unprocessed {{SCRIPT}}"
             assert "__AGENT__" not in content, f"{f.name} has unprocessed __AGENT__"
             assert "{ARGS}" not in content, f"{f.name} has unprocessed {{ARGS}}"
-            assert "__SPECKIT_COMMAND_" not in content, f"{f.name} has unprocessed __SPECKIT_COMMAND_*__"
+            assert "__SPECKIT_COMMAND_" not in content, (
+                f"{f.name} has unprocessed __SPECKIT_COMMAND_*__"
+            )
 
     def test_skills_command_refs_use_hyphen(self, tmp_path):
         """Copilot skills mode must use /speckit-<name> not /speckit.<name>."""
@@ -531,12 +608,18 @@ class TestCopilotSkillsMode:
         copilot._skills_mode = True
         assert copilot.build_command_invocation("speckit.plan") == "/speckit-plan"
         assert copilot.build_command_invocation("plan") == "/speckit-plan"
-        assert copilot.build_command_invocation("plan", "my args") == "/speckit-plan my args"
+        assert (
+            copilot.build_command_invocation("plan", "my args")
+            == "/speckit-plan my args"
+        )
 
     def test_build_command_invocation_skills_extension_command(self):
         copilot = self._make_copilot()
         copilot._skills_mode = True
-        assert copilot.build_command_invocation("speckit.git.commit") == "/speckit-git-commit"
+        assert (
+            copilot.build_command_invocation("speckit.git.commit")
+            == "/speckit-git-commit"
+        )
         assert copilot.build_command_invocation("git.commit") == "/speckit-git-commit"
 
     def test_build_command_invocation_default_mode(self):
@@ -561,16 +644,27 @@ class TestCopilotSkillsMode:
         """specify init --integration copilot --integration-options='--skills' scaffolds skills."""
         from typer.testing import CliRunner
         from specify_cli import app
+
         project = tmp_path / "copilot-skills"
         project.mkdir()
         old_cwd = os.getcwd()
         try:
             os.chdir(project)
-            result = CliRunner().invoke(app, [
-                "init", "--here", "--integration", "copilot",
-                "--integration-options", "--skills",
-                "--script", "sh", "--no-git",
-            ], catch_exceptions=False)
+            result = CliRunner().invoke(
+                app,
+                [
+                    "init",
+                    "--here",
+                    "--integration",
+                    "copilot",
+                    "--integration-options",
+                    "--skills",
+                    "--script",
+                    "sh",
+                    "--no-git",
+                ],
+                catch_exceptions=False,
+            )
         finally:
             os.chdir(old_cwd)
         assert result.exit_code == 0, f"init failed: {result.output}"
@@ -587,47 +681,65 @@ class TestCopilotSkillsMode:
         """Every file produced by specify init --integration copilot --integration-options='--skills' --script sh."""
         from typer.testing import CliRunner
         from specify_cli import app
+
         project = tmp_path / "inventory-skills-sh"
         project.mkdir()
         old_cwd = os.getcwd()
         try:
             os.chdir(project)
-            result = CliRunner().invoke(app, [
-                "init", "--here", "--integration", "copilot",
-                "--integration-options", "--skills",
-                "--script", "sh", "--no-git",
-            ], catch_exceptions=False)
+            result = CliRunner().invoke(
+                app,
+                [
+                    "init",
+                    "--here",
+                    "--integration",
+                    "copilot",
+                    "--integration-options",
+                    "--skills",
+                    "--script",
+                    "sh",
+                    "--no-git",
+                ],
+                catch_exceptions=False,
+            )
         finally:
             os.chdir(old_cwd)
         assert result.exit_code == 0, f"init failed: {result.output}"
-        actual = sorted(p.relative_to(project).as_posix() for p in project.rglob("*") if p.is_file())
-        expected = sorted([
-            # Skill files
-            *[f".github/skills/speckit-{cmd}/SKILL.md" for cmd in self._SKILL_COMMANDS],
-            # Context file
-            ".github/copilot-instructions.md",
-            # Integration metadata
-            ".specify/init-options.json",
-            ".specify/integration.json",
-            ".specify/integrations/copilot.manifest.json",
-            ".specify/integrations/speckit.manifest.json",
-            # Scripts (sh)
-            ".specify/scripts/bash/check-prerequisites.sh",
-            ".specify/scripts/bash/common.sh",
-            ".specify/scripts/bash/create-new-feature.sh",
-            ".specify/scripts/bash/setup-plan.sh",
-            ".specify/scripts/bash/setup-tasks.sh",
-            # Templates
-            ".specify/templates/checklist-template.md",
-            ".specify/templates/constitution-template.md",
-            ".specify/templates/plan-template.md",
-            ".specify/templates/spec-template.md",
-            ".specify/templates/tasks-template.md",
-            ".specify/memory/constitution.md",
-            # Bundled workflow
-            ".specify/workflows/speckit/workflow.yml",
-            ".specify/workflows/workflow-registry.json",
-        ])
+        actual = sorted(
+            p.relative_to(project).as_posix() for p in project.rglob("*") if p.is_file()
+        )
+        expected = sorted(
+            [
+                # Skill files
+                *[
+                    f".github/skills/speckit-{cmd}/SKILL.md"
+                    for cmd in self._SKILL_COMMANDS
+                ],
+                # Context file
+                ".github/copilot-instructions.md",
+                # Integration metadata
+                ".specify/init-options.json",
+                ".specify/integration.json",
+                ".specify/integrations/copilot.manifest.json",
+                ".specify/integrations/speckit.manifest.json",
+                # Scripts (sh)
+                ".specify/scripts/bash/check-prerequisites.sh",
+                ".specify/scripts/bash/common.sh",
+                ".specify/scripts/bash/create-new-feature.sh",
+                ".specify/scripts/bash/setup-plan.sh",
+                ".specify/scripts/bash/setup-tasks.sh",
+                # Templates
+                ".specify/templates/checklist-template.md",
+                ".specify/templates/constitution-template.md",
+                ".specify/templates/plan-template.md",
+                ".specify/templates/spec-template.md",
+                ".specify/templates/tasks-template.md",
+                ".specify/memory/constitution.md",
+                # Bundled workflow
+                ".specify/workflows/speckit/workflow.yml",
+                ".specify/workflows/workflow-registry.json",
+            ]
+        )
         assert actual == expected, (
             f"Missing: {sorted(set(expected) - set(actual))}\n"
             f"Extra: {sorted(set(actual) - set(expected))}"
@@ -666,9 +778,12 @@ class TestCopilotSkillsMode:
 
         # Should NOT detect skills mode — cli_args should contain --agent
         import unittest.mock as mock
+
         with mock.patch("subprocess.run") as mock_run:
             mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
-            copilot.dispatch_command("plan", "my args", project_root=tmp_path, stream=False)
+            copilot.dispatch_command(
+                "plan", "my args", project_root=tmp_path, stream=False
+            )
             call_args = mock_run.call_args[0][0]
             assert "--agent" in call_args, (
                 f"Expected --agent in cli_args but got: {call_args}"
@@ -683,9 +798,12 @@ class TestCopilotSkillsMode:
         (skill_dir / "SKILL.md").write_text("---\nname: speckit-plan\n---\n")
 
         import unittest.mock as mock
+
         with mock.patch("subprocess.run") as mock_run:
             mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
-            copilot.dispatch_command("plan", "my args", project_root=tmp_path, stream=False)
+            copilot.dispatch_command(
+                "plan", "my args", project_root=tmp_path, stream=False
+            )
             call_args = mock_run.call_args[0][0]
             assert "--agent" not in call_args, (
                 f"Skills mode should not use --agent, got: {call_args}"
@@ -704,16 +822,27 @@ class TestCopilotSkillsMode:
         """specify init --integration copilot --integration-options='--skills' shows /speckit-plan not /speckit.plan."""
         from typer.testing import CliRunner
         from specify_cli import app
+
         project = tmp_path / "copilot-nextsteps"
         project.mkdir()
         old_cwd = os.getcwd()
         try:
             os.chdir(project)
-            result = CliRunner().invoke(app, [
-                "init", "--here", "--integration", "copilot",
-                "--integration-options", "--skills",
-                "--script", "sh", "--no-git",
-            ], catch_exceptions=False)
+            result = CliRunner().invoke(
+                app,
+                [
+                    "init",
+                    "--here",
+                    "--integration",
+                    "copilot",
+                    "--integration-options",
+                    "--skills",
+                    "--script",
+                    "sh",
+                    "--no-git",
+                ],
+                catch_exceptions=False,
+            )
         finally:
             os.chdir(old_cwd)
         assert result.exit_code == 0, f"init failed: {result.output}"

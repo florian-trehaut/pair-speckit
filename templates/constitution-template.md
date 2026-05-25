@@ -5,11 +5,16 @@
 
 <!--
   pair-speckit convention: this project is built in learning mode. Include a
-  "Learning by Doing" principle stating that decisions with real learning value
-  (business logic, error-handling strategy, algorithm/data-structure choices, key
-  design trade-offs) are implemented by the human via [YOU] tasks, while the agent
-  handles scaffolding and boilerplate via [AGENT] tasks. /speckit-tasks and
-  /speckit-implement must honor this split. Adapt the wording to the project.
+  "Learning by Doing" principle stating that human mastery is tracked per leaf
+  competency on two axes — understanding (declarative, from an applied quiz with
+  certainty-based marking; sets how much the agent explains) and implementation
+  (procedural, advanced only by writing working code; gates who codes). Ownership
+  is gated on the implementation axis, never on a passed quiz. The human implements
+  the accessible core of competencies not yet proven (starting at the simplest
+  on-ramp) via [YOU]/[YOU:guided] tasks; the agent handles scaffolding, boilerplate
+  and proven competencies via [AGENT] tasks (worked examples when understanding is
+  shaky). /speckit-tasks and /speckit-implement must honor this split. Adapt the
+  wording to the project.
 -->
 
 ### [PRINCIPLE_1_NAME]
