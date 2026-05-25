@@ -15,6 +15,18 @@
   and proven competencies via [AGENT] tasks (worked examples when understanding is
   shaky). /speckit-tasks and /speckit-implement must honor this split. Adapt the
   wording to the project.
+
+  pair-speckit convention: also include a "Ground Decisions in Observed Reality"
+  principle. Any feature that depends on an external reality it does not define —
+  an API to call, a source to scrape, existing data/schema to build on, a
+  third-party SDK whose behavior matters — must be grounded by an empirical probe
+  BEFORE the design commits to it. The documented shape drifts from the observed
+  one, so contracts and the data model are derived from observed evidence (a real
+  response sample, page structure, or data profile), recorded read-only and with
+  secrets scrubbed, never from assumptions. An assumption that cannot be verified
+  is carried forward as an explicit risk, not silently trusted. /speckit-plan
+  probes and records (.specify/reality-probes.json + per-feature evidence) and
+  /speckit-analyze rejects ungrounded external-dependency assumptions.
 -->
 
 ### [PRINCIPLE_1_NAME]

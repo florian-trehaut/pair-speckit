@@ -148,12 +148,21 @@ Focus on high-signal findings. Limit to 50 findings total; aggregate remainder i
 - Task ordering contradictions (e.g., integration tasks before foundational setup tasks without dependency note)
 - Conflicting requirements (e.g., one requires Next.js while other specifies Vue)
 
+#### G. Reality Grounding (pair-speckit)
+
+The plan must rest on observed reality, not assumptions, for any external dependency (API request/response shapes, scraped page structure/selectors, existing-data schema/distribution, third-party SDK behavior). Cross-check `plan.md` / `contracts/` / `data-model.md` against the recorded Reality Probes (the "Reality Probes" section of `research.md` and `.specify/reality-probes.json`). This pass is read-only — flag missing grounding, never probe.
+
+- **Ungrounded assumption**: an external-dependency shape asserted in plan/contracts/data-model with no Reality Probe Observation backing it
+- **Unverified-treated-as-settled**: a probe with verdict UNVERIFIED whose assumption is used downstream without a `NEEDS CLARIFICATION` / risk note carried forward
+- **Contradicted observation**: contracts or data-model asserting a shape a recorded Observation marked DIVERGED (the plan is built on a known-false assumption)
+- Skip silently if the feature touches no external reality (Phase 0 recorded "No external reality to ground").
+
 ### 5. Severity Assignment
 
 Use this heuristic to prioritize findings:
 
-- **CRITICAL**: Violates constitution MUST, missing core spec artifact, or requirement with zero coverage that blocks baseline functionality
-- **HIGH**: Duplicate or conflicting requirement, ambiguous security/performance attribute, untestable acceptance criterion
+- **CRITICAL**: Violates constitution MUST, missing core spec artifact, requirement with zero coverage that blocks baseline functionality, or a contract/data-model built on an Observation already recorded as DIVERGED (known-false assumption)
+- **HIGH**: Duplicate or conflicting requirement, ambiguous security/performance attribute, untestable acceptance criterion, ungrounded external-dependency assumption, or an UNVERIFIED probe treated as settled downstream
 - **MEDIUM**: Terminology drift, missing non-functional task coverage, underspecified edge case
 - **LOW**: Style/wording improvements, minor redundancy not affecting execution order
 

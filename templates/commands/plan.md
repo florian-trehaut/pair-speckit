@@ -65,7 +65,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - Fill Technical Context (mark unknowns as "NEEDS CLARIFICATION")
    - Fill Constitution Check section from constitution
    - Evaluate gates (ERROR if violations unjustified)
-   - Phase 0: Generate research.md (resolve all NEEDS CLARIFICATION)
+   - Phase 0: Reality-ground external dependencies (probe API / scrape / existing data — see Phase 0), then generate research.md (resolve all NEEDS CLARIFICATION)
    - Phase 1: Generate data-model.md, contracts/, quickstart.md
    - Phase 1: Update agent context by running the agent script
    - Re-evaluate Constitution Check post-design
@@ -75,6 +75,8 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **`implementation`** (procedural — *have you proven you can build it?*): proven only by writing working code in `__SPECKIT_COMMAND_IMPLEMENT__`; a light early signal comes from a generation question. Drives **ownership** in `__SPECKIT_COMMAND_TASKS__`.
 
    Recognition is not recall, and guessing a concept is not implementing it — so a passed quiz can raise `understanding` but can NEVER raise `implementation` or take a coding opportunity away from the user.
+
+   This runs **after Phase 0 Reality Grounding**, so the tree and quiz rest on observed facts, not assumed ones. A divergence found while probing (DIVERGED verdict) is high-signal: fold it into an `★ Insight` and, if it exposes a competency gap, add or adjust a leaf so the assessment reflects what the real dependency actually demands.
 
    **First, ensure the learning mode is resolved**: read `.specify/pair-speckit.json`. If it is missing or invalid, ask the user to choose `production` (velocity first, agent does what you've mastered, you code the targeted learning gap) vs `learning` (you code more to learn, even at the cost of velocity) — use a native multiple-choice tool when available — then persist `{"schema_version": 1, "learning_mode": "<choice>"}`. This assessment is **diagnostic and never blocks** the workflow.
 
@@ -232,6 +234,59 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 ### Phase 0: Outline & Research
 
+**Reality Grounding** (pair-speckit — probe external reality *before* designing against it): code, specs and plans are not reality, and documented shapes drift from observed ones. A wrong assumption about an external dependency here propagates into `contracts/`, `data-model.md`, the knowledge tree and the quiz, so resolve it by **observation**, not from memory or docs. The agent always performs the probe (it is read-only and deterministic); the user learns from the findings.
+
+- **0a. Gate — does this feature touch an external reality?** A reality is anything the feature must conform to but does not itself define: an API/service to call, a site/source to scrape, existing data/schema to build on, a third-party SDK whose runtime behavior matters. If none → state "No external reality to ground" in one line and skip to step 1 below. Otherwise list each dependency as a `<dependency-slug>`.
+
+- **0b. Reuse what's already grounded** (cache, like the knowledge tree). Read `.specify/reality-probes.json` (create `{"schema_version": 1, "probes": {}}` if missing):
+
+  ```json
+  {
+    "schema_version": 1,
+    "probes": {
+      "<dependency-slug>": {
+        "kind": "api|scrape|data|sdk",
+        "target": "base URL | db:table | page URL | package@version",
+        "probed_at": "YYYY-MM-DD",
+        "probed_feature": "<feature-dir>",
+        "access": "read-only|mutating-consented|none",
+        "verdict": "confirmed|diverged|unverified",
+        "observation": "one line: the real facts observed",
+        "evidence": ["<feature-dir>/probes/<file>"],
+        "sources": ["doc URL the assumption came from"]
+      }
+    }
+  }
+  ```
+
+  Reuse an existing probe whose `target` and scope still cover what THIS feature needs — no re-probe, no calls. Re-probe only when the feature relies on facts the recorded `observation` does not cover, or the dependency is volatile and `probed_at` predates the current feature by a wide margin.
+
+- **0c. Probe each new/stale dependency — read-only, time-boxed (a spike, not the feature).** Never mutate external state; a probe that must write requires explicit user consent first. Build the thinnest probe that answers "is reality as assumed?". Per kind:
+  - **API**: prefer schema introspection (OpenAPI / GraphQL); verify auth actually works with ONE authenticated read call; capture the *observed* response shape (not the documented one), status/error envelope, pagination mechanism, rate-limit headers, and which fields are actually null.
+  - **Scrape**: fetch the real page; determine static-HTML vs JS-rendered (is the data in the initial HTML?); pick selectors that survive change (semantic tags / relative XPath, never auto-generated class names); check pagination and robots.txt / ToS; record the selectors that matched and sample extracted values.
+  - **Existing data**: profile it — dimensions, types, central tendency / spread / extrema, null rate, duplicates, cardinality, encoding; sample the tails and nulls, not just the happy path; verify the assumed key is actually unique and assumed joins actually join.
+  - **SDK/lib**: pin the real installed version; confirm the actual signature/behavior of the calls the feature relies on (via context7 or a minimal runnable snippet), not the remembered API.
+
+- **0d. Record evidence (scrub secrets first).** Save raw samples / snapshots / profiles under `FEATURE_DIR/probes/` and reference them. **Strip credentials, tokens and PII before writing anything to the repo** — recorded responses otherwise leak secrets in plaintext. For each dependency, write a "Reality Probes" entry into `research.md`:
+
+  ```text
+  ### Reality Probe — <dependency>
+  - **Assumption**: what the plan needs to be true
+  - **Probe**: what was done (read-only) + access method
+  - **Observation**: the real facts (schema / sample / profile) + evidence path
+  - **Verdict**: CONFIRMED | DIVERGED (assumption was wrong → corrected) | UNVERIFIED (no access)
+  - **Impact**: what this changes in contracts / data-model / scope
+  ```
+
+  Update `.specify/reality-probes.json` with each probe.
+
+- **0e. Handle the verdicts (formative, never silently proceed):**
+  - **CONFIRMED** → proceed; the observation is the source of truth for Phase 1.
+  - **DIVERGED** → the assumption was wrong: correct the Technical Context / scope before Phase 1 and surface it as a high-signal `★ Insight` (if it touches a tracked competency, note it for the knowledge tree in step 4). If it contradicts the spec, offer to revise the spec — formative, not blocking.
+  - **UNVERIFIED (no access)** → say so explicitly; do NOT treat the assumption as settled — record it as a `NEEDS CLARIFICATION` / risk that Phase 1 and `__SPECKIT_COMMAND_TASKS__` must carry forward (mirrors the no-web research fallback).
+
+  The Skill Assessment (Outline step 4) runs after this, so the knowledge tree and quiz rest on observed facts — a question about a field's nullability or an API error path is only honest once observed.
+
 1. **Extract unknowns from Technical Context** above:
    - For each NEEDS CLARIFICATION → research task
    - For each dependency → best practices task
@@ -261,12 +316,14 @@ You **MUST** consider the user input before proceeding (if not empty).
    - Entity name, fields, relationships
    - Validation rules from requirements
    - State transitions if applicable
+   - **Derive from Reality Probe observations, not assumptions**: where a Phase 0 Observation exists (existing-data profile, API response), the model MUST match the observed types / nullability / cardinality; annotate any field that is only assumed (UNVERIFIED) as provisional
 
 2. **Define interface contracts** (if project has external interfaces) → `/contracts/`:
    - Identify what interfaces the project exposes to users or other systems
    - Document the contract format appropriate for the project type
    - Examples: public APIs for libraries, command schemas for CLI tools, endpoints for web services, grammars for parsers, UI contracts for applications
    - Skip if project is purely internal (build scripts, one-off tools, etc.)
+   - For any contract facing a **probed** dependency, derive it from the *observed* request/response shape (Phase 0 Reality Probe), not the documented one; if the verdict was DIVERGED the corrected shape wins; if UNVERIFIED, mark the contract provisional
 
 3. **Agent context update**:
    - Update the plan reference between the `<!-- SPECKIT START -->` and `<!-- SPECKIT END -->` markers in `__CONTEXT_FILE__` to point to the plan file created in step 1 (the IMPL_PLAN path)
