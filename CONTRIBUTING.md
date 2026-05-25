@@ -1,5 +1,8 @@
 # Contributing to Spec Kit
 
+> [!NOTE]
+> **🍴 This is pair-speckit, a personal learning fork of [github/spec-kit](https://github.com/github/spec-kit).** The guidance below is inherited from upstream and targets contributions to the public github/spec-kit project. This fork is private and maintained for personal use; contributions, issues, and PRs go to upstream, not here. Fork-specific changes are tracked locally and rebased onto `upstream/main` — see the [pair-speckit section in the README](README.md#-pair-speckit--personal-learning-fork).
+
 Hi there! We're thrilled that you'd like to contribute to Spec Kit. Contributions to this project are [released](https://help.github.com/articles/github-terms-of-service/#6-contributions-under-repository-license) to the public under the [project's open source license](LICENSE).
 
 Please note that this project is released with a [Contributor Code of Conduct](CODE_OF_CONDUCT.md). By participating in this project you agree to abide by its terms.

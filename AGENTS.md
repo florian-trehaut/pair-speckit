@@ -1,5 +1,8 @@
 # AGENTS.md
 
+> [!NOTE]
+> **🍴 This is pair-speckit, a personal learning fork of [github/spec-kit](https://github.com/github/spec-kit).** Most of this file is inherited from upstream and describes the base architecture, which still applies. This fork adds an adaptive learning layer on top of the Claude integration: a per-concept skill quiz in `/speckit-plan` (writes `.specify/learner-profile.json`), 3-tier task ownership in `/speckit-tasks` (`[AGENT]`/`[YOU:guided]`/`[YOU]`), `learning`/`production` project modes in `.specify/pair-speckit.json`, and a SessionStart learning hook. Deviations are localized to `templates/commands/{constitution,specify,plan,tasks,implement}.md`, `templates/{tasks,constitution}-template.md`, `src/specify_cli/integrations/claude/__init__.py`, and `src/specify_cli/__init__.py`. See the [pair-speckit section in the README](README.md#-pair-speckit--personal-learning-fork).
+
 ## About Spec Kit and Specify
 
 **GitHub Spec Kit** is a comprehensive toolkit for implementing Spec-Driven Development (SDD) - a methodology that emphasizes creating clear specifications before implementation. The toolkit includes templates, scripts, and workflows that guide development teams through a structured approach to building software.

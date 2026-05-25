@@ -228,13 +228,39 @@ Given that feature description, do this:
 
    d. **Update Checklist**: After each validation iteration, update the checklist file with current pass/fail status
 
-8. **Report completion** to the user with:
+8. **Comprehension Checkpoint** (pair-speckit learning mode): Before reporting completion, run a short comprehension quiz so the user *understands* the spec they just co-authored. This is a quiz, NOT a clarification prompt — every answer is already decided and written in the spec; you are checking understanding, not asking the user to decide.
+
+   - Ask **2-4 multiple-choice questions, ONE at a time**, each targeting a structuring decision just recorded in the spec: scope boundary (what is explicitly in/out), a user story or actor distinction, a measurable success criterion, a key entity/relationship, or an assumption that shapes the feature. Prefer "why / what-if / which-is-out-of-scope" questions over trivia.
+   - Each question has **3-4 plausible options with exactly one correct answer** grounded in what the spec now says. Distractors must be realistic common misconceptions, not absurd.
+   - **Do NOT reveal the correct answer before the user picks.**
+   - **Rendering**: if you have a native multiple-choice question tool (e.g. Claude Code's `AskUserQuestion`), use it. Otherwise render as a Markdown table:
+
+     ```markdown
+     **Q[N] — [topic]**: [question]
+
+     | Option | Answer |
+     |--------|--------|
+     | A | [option A] |
+     | B | [option B] |
+     | C | [option C] |
+
+     _Reply with the option letter._
+     ```
+
+   - **After the user answers**:
+     - Correct → confirm briefly and add a `★ Insight` reinforcing WHY it is correct and one consequence that matters downstream (planning, tests, scope).
+     - Incorrect → do not just say "wrong": give the correct answer, a `★ Insight` explaining the reasoning, and point to the exact spec section. Make sure the misunderstanding is cleared before moving on.
+   - **Formative, not blocking**: never fail the user or halt the workflow over a wrong answer. BUT if an answer reveals the user expected something different from what is written, treat it as a signal — ask whether the spec should be adjusted, and if the user agrees, update `SPEC_FILE` and the `## Clarifications` log accordingly.
+   - **Skip** the checkpoint (and say so in one line) only if the spec captured no decision with real learning value.
+   - End with a short tally, e.g. `Comprehension check: 3/4 — revisited the out-of-scope question.`
+
+9. **Report completion** to the user with:
    - `SPECIFY_FEATURE_DIRECTORY` — the feature directory path
    - `SPEC_FILE` — the spec file path
    - Checklist results summary
    - Readiness for the next phase (`__SPECKIT_COMMAND_CLARIFY__` or `__SPECKIT_COMMAND_PLAN__`)
 
-9. **Check for extension hooks**: After reporting completion, check if `.specify/extensions.yml` exists in the project root.
+10. **Check for extension hooks**: After reporting completion, check if `.specify/extensions.yml` exists in the project root.
    - If it exists, read it and look for entries under the `hooks.after_specify` key
    - If the YAML cannot be parsed or is invalid, skip hook checking silently and continue normally
    - Filter out hooks where `enabled` is explicitly `false`. Treat hooks without an `enabled` field as enabled by default.

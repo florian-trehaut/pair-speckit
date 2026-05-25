@@ -3,6 +3,15 @@
 
 ## Core Principles
 
+<!--
+  pair-speckit convention: this project is built in learning mode. Include a
+  "Learning by Doing" principle stating that decisions with real learning value
+  (business logic, error-handling strategy, algorithm/data-structure choices, key
+  design trade-offs) are implemented by the human via [YOU] tasks, while the agent
+  handles scaffolding and boilerplate via [AGENT] tasks. /speckit-tasks and
+  /speckit-implement must honor this split. Adapt the wording to the project.
+-->
+
 ### [PRINCIPLE_1_NAME]
 <!-- Example: I. Library-First -->
 [PRINCIPLE_1_DESCRIPTION]

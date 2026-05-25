@@ -1,5 +1,12 @@
 # Installation Guide
 
+> [!NOTE]
+> **🍴 This is pair-speckit, a personal learning fork of [github/spec-kit](https://github.com/github/spec-kit).** The guide below is inherited from upstream. To install **this fork's** CLI, use its repository rather than the upstream releases:
+> ```bash
+> uv tool install specify-cli --from git+https://github.com/florian-trehaut/pair-speckit.git
+> ```
+> The upstream note about "official packages" below refers to github/spec-kit and does not apply to this fork. For what differs from upstream, see the [pair-speckit section in the README](../README.md#-pair-speckit--personal-learning-fork).
+
 ## Prerequisites
 
 - **Linux/macOS** (or Windows; PowerShell scripts now supported without WSL)

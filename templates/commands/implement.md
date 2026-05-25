@@ -139,19 +139,38 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **Task phases**: Setup, Tests, Core, Integration, Polish
    - **Task dependencies**: Sequential vs parallel execution rules
    - **Task details**: ID, description, file paths, parallel markers [P]
+   - **Owner mode**: `[AGENT]`, `[YOU:guided]`, or `[YOU]` on each task, plus the `(concept)` tag (see Adaptive Learning Modes below). If a task has no owner label (e.g. tasks.md predates adaptive ownership), read `FEATURE_DIR/skill-assessment.md` and classify it yourself with the same matrix; if no assessment exists either, treat concepts as `novice` (lean toward `[AGENT]` worked examples) and say so.
    - **Execution flow**: Order and dependency requirements
+
+### Adaptive Learning Modes (pair-speckit)
+
+This project teaches while it builds, with scaffolding that fades as mastery grows. Each task's owner mode decides how it is implemented:
+
+- **`[AGENT]` (worked example)**: You implement it. If the task targets a concept the user is still learning (novice level / tag present), implement it as a **worked example**: code it AND narrate the key choices with a `★ Insight` block so the user learns by watching. For pure boilerplate/config/tooling with no concept tag, just implement it normally.
+
+- **`[YOU:guided]` (guided completion)**: A scaffolded contribution. Do NOT write the core yourself. Instead:
+  1. Create/open the file and build ALL surrounding context (imports, types, neighboring code), and implement the hard/peripheral parts yourself.
+  2. Leave a precise, well-commented `# TODO(you):` gap for the **accessible core** (≈5-10 lines) — the part within reach of the user's current level.
+  3. Add a `★ Insight` explaining what to do and the trade-offs to weigh.
+  4. **STOP and hand control to the user**; wait for their input.
+  5. Review their code briefly (correctness, edge cases), offer one optional improvement insight, then continue. Never silently rewrite their contribution.
+
+- **`[YOU]` (autonomous)**: The user implements it solo. Provide the task, the target file, and minimal context (no worked solution). Add at most a one-line pointer if truly needed. **STOP and wait.** When they are done, review lightly and continue.
+
+Never batch past a `[YOU]` or `[YOU:guided]` task: stop at each one and wait for the user's contribution before marking it done. If several are independent you may prepare them together, but still pause for each.
 
 6. Execute implementation following the task plan:
    - **Phase-by-phase execution**: Complete each phase before moving to the next
    - **Respect dependencies**: Run sequential tasks in order, parallel tasks [P] can run together  
    - **Follow TDD approach**: Execute test tasks before their corresponding implementation tasks
+   - **Honor owner modes**: Implement `[AGENT]` tasks (as worked examples when a concept is being learned); for `[YOU:guided]`/`[YOU]` tasks, prepare and pause per the Adaptive Learning Modes above
    - **File-based coordination**: Tasks affecting the same files must run sequentially
    - **Validation checkpoints**: Verify each phase completion before proceeding
 
 7. Implementation execution rules:
-   - **Setup first**: Initialize project structure, dependencies, configuration
+   - **Setup first**: Initialize project structure, dependencies, configuration (`[AGENT]`)
    - **Tests before code**: If you need to write tests for contracts, entities, and integration scenarios
-   - **Core development**: Implement models, services, CLI commands, endpoints
+   - **Core development**: Implement models, services, CLI commands, endpoints — but hand `[YOU:guided]`/`[YOU]` tasks to the user per their mode instead of coding them
    - **Integration work**: Database connections, middleware, logging, external services
    - **Polish and validation**: Unit tests, performance optimization, documentation
 
@@ -162,6 +181,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - Provide clear error messages with context for debugging
    - Suggest next steps if implementation cannot proceed
    - **IMPORTANT** For completed tasks, make sure to mark the task off as [X] in the tasks file.
+   - **For `[YOU]`/`[YOU:guided]` tasks**: only mark `[X]` after the user has actually written their contribution — never auto-complete it on their behalf.
 
 9. Completion validation:
    - Verify all required tasks are completed
@@ -169,6 +189,16 @@ You **MUST** consider the user input before proceeding (if not empty).
    - Validate that tests pass and coverage meets requirements
    - Confirm the implementation follows the technical plan
    - Report final status with summary of completed work
+
+10. **Update the learner profile** (pair-speckit adaptive learning): After the feature is complete, reward the practice the user actually did so support fades next time.
+   - Read `.specify/learner-profile.json` (schema defined in `__SPECKIT_COMMAND_PLAN__`). Create it if missing.
+   - For each concept that had a `[YOU]` or `[YOU:guided]` task the user **completed successfully** (their code worked, possibly after minor review):
+     - `intermediate` with `quiz_correct: true` → promote to `proficient`.
+     - `intermediate` without a prior correct quiz → stay `intermediate` but record the successful contribution (a quiz pass next feature will then promote it).
+     - `novice` → promote to `intermediate` (guided practice succeeded).
+     - Increment `contributions`, append a `history` entry (`source: "contribution"`, `result: "completed"`), set `last_updated`.
+   - Do NOT promote concepts the user struggled with or that you ended up completing for them; leave those for more practice next feature.
+   - Report a one-line profile delta, e.g. `Profile: jwt-auth novice→intermediate, sql-transactions intermediate→proficient.` This is how the next feature's tasks shift toward more autonomy.
 
 Note: This command assumes a complete task breakdown exists in tasks.md. If tasks are incomplete or missing, suggest running `__SPECKIT_COMMAND_TASKS__` first to regenerate the task list.
 

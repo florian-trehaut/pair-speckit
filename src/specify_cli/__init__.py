@@ -414,6 +414,26 @@ def load_init_options(project_path: Path) -> dict[str, Any]:
         return {}
 
 
+# pair-speckit deviation: the learning mode chosen at init drives how
+# /speckit-tasks splits work between the agent and the user.
+PAIR_SPECKIT_CONFIG_FILE = ".specify/pair-speckit.json"
+VALID_LEARNING_MODES = ("production", "learning")
+
+
+def save_pair_speckit_config(project_path: Path, learning_mode: str) -> None:
+    """Persist the pair-speckit learning mode to ``.specify/pair-speckit.json``.
+
+    Written only when ``--learning-mode`` is passed to ``specify init``; if the
+    file is absent, the first ``/speckit-*`` workflow command in Claude Code
+    asks for the mode and writes it (using the same schema).
+    """
+    dest = project_path / PAIR_SPECKIT_CONFIG_FILE
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(
+        json.dumps({"schema_version": 1, "learning_mode": learning_mode}, indent=2) + "\n"
+    )
+
+
 def _get_skills_dir(project_path: Path, selected_ai: str) -> Path:
     """Resolve the agent-specific skills directory.
 
@@ -490,6 +510,7 @@ def init(
     branch_numbering: str = typer.Option(None, "--branch-numbering", help="Branch numbering strategy: 'sequential' (001, 002, …, 1000, … — expands past 999 automatically) or 'timestamp' (YYYYMMDD-HHMMSS)"),
     integration: str = typer.Option(None, "--integration", help="Use the new integration system (e.g. --integration copilot). Mutually exclusive with --ai."),
     integration_options: str = typer.Option(None, "--integration-options", help='Options for the integration (e.g. --integration-options="--commands-dir .myagent/cmds")'),
+    learning_mode: str = typer.Option(None, "--learning-mode", help="pair-speckit learning mode: 'production' (agent does what you've mastered, max velocity) or 'learning' (you code more to learn, even at the cost of velocity). If omitted, the first /speckit workflow command asks."),
 ):
     """
     Initialize a new Specify project.
@@ -534,6 +555,12 @@ def init(
 
     show_banner()
     ai_deprecation_warning: str | None = None
+
+    # pair-speckit: validate the learning mode early (fail fast)
+    if learning_mode is not None and learning_mode not in VALID_LEARNING_MODES:
+        console.print(f"[red]Error:[/red] Invalid value for --learning-mode: '{learning_mode}'")
+        console.print(f"[yellow]Hint:[/yellow] Use one of: {', '.join(VALID_LEARNING_MODES)}")
+        raise typer.Exit(1)
 
     # Detect when option values are likely misinterpreted flags (parameter ordering issue)
     if ai_assistant and ai_assistant.startswith("--"):
@@ -955,6 +982,11 @@ def init(
             if isinstance(resolved_integration, _SkillsPersist) or getattr(resolved_integration, "_skills_mode", False):
                 init_opts["ai_skills"] = True
             save_init_options(project_path, init_opts)
+
+            # pair-speckit: persist the learning mode if provided on the CLI.
+            # When omitted, the first /speckit workflow command asks for it.
+            if learning_mode is not None:
+                save_pair_speckit_config(project_path, learning_mode)
 
             # Install preset if specified
             if preset:

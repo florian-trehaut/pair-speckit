@@ -2,6 +2,9 @@
 
 # GitHub Spec Kit
 
+> [!NOTE]
+> **🍴 This is pair-speckit, a personal learning fork of [github/spec-kit](https://github.com/github/spec-kit).** The pages in this site are inherited from upstream and describe the base Spec Kit. This fork adapts the workflow for Claude Code's learning mode: a per-concept skill quiz in `/speckit-plan`, adaptive 3-tier task ownership (`[AGENT]`/`[YOU:guided]`/`[YOU]`), `learning`/`production` project modes, and a SessionStart learning hook. For what differs from upstream, see the [pair-speckit section in the README](../README.md#-pair-speckit--personal-learning-fork).
+
 **Define what to build before building it — with any AI coding agent.**
 
 Spec Kit is a toolkit for [Spec-Driven Development](concepts/sdd.md) (SDD), a methodology that puts specifications at the center of AI-assisted software development. Instead of jumping straight to code, you describe *what* to build, refine it through structured phases, and let your AI coding agent implement it.

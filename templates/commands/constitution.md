@@ -48,6 +48,21 @@ You **MUST** consider the user input before proceeding (if not empty).
     ```
 - If no hooks are registered or `.specify/extensions.yml` does not exist, skip silently
 
+## Resolve pair-speckit Learning Mode (do this first)
+
+pair-speckit adapts how much code you write vs the agent, based on a project-wide
+**learning mode**. Resolve it before anything else and persist it so every later
+command (`__SPECKIT_COMMAND_PLAN__`, `__SPECKIT_COMMAND_TASKS__`,
+`__SPECKIT_COMMAND_IMPLEMENT__`) uses the same setting:
+
+1. Read `.specify/pair-speckit.json`. Expected schema: `{"schema_version": 1, "learning_mode": "production|learning"}`.
+2. **If it exists** with a valid `learning_mode`, note it and continue — do not ask again.
+3. **If it is missing or invalid**, ask the user to choose (use a native multiple-choice tool like Claude Code's `AskUserQuestion` when available):
+   - **`production`** — *velocity first, learn the essentials.* The agent implements everything you already master; you only write the targeted gap where a concept isn't mastered yet (kept short). Best when shipping matters.
+   - **`learning`** — *learn deeply, even at the cost of velocity.* You write much more yourself, including consolidating concepts you already know; the agent demonstrates only what would otherwise block you. Best for skilling up.
+4. Persist the choice by writing `.specify/pair-speckit.json` with `{"schema_version": 1, "learning_mode": "<choice>"}`.
+5. Reflect the choice in the constitution: record a one-line note under the "Learning by Doing" principle stating the active mode, so the project's intent is explicit.
+
 ## Outline
 
 You are updating the project constitution at `.specify/memory/constitution.md`. This file is a TEMPLATE containing placeholder tokens in square brackets (e.g. `[PROJECT_NAME]`, `[PRINCIPLE_1_NAME]`). Your job is to (a) collect/derive concrete values, (b) fill the template precisely, and (c) propagate any amendments across dependent artifacts.

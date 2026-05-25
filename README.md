@@ -17,6 +17,49 @@
 
 ---
 
+> ## 🍴 pair-speckit — personal learning fork
+>
+> **This is a personal fork of [github/spec-kit](https://github.com/github/spec-kit), tuned to use Claude Code's [learning mode](https://github.com/anthropics/claude-code/tree/main/plugins/learning-output-style) to the fullest.** Upstream spec-kit hands *all* the code to the agent; pair-speckit pairs with you instead, with **adaptive scaffolding**: it measures what you know and gives you exactly the parts that grow your skill — no more, no less — so you keep learning without getting blocked.
+>
+> The model is grounded in the [Zone of Proximal Development](https://www.simplypsychology.org/zone-of-proximal-development.html) and the [expertise-reversal effect](https://en.wikipedia.org/wiki/Expertise_reversal_effect): novices learn from worked examples, intermediates from guided completion, the proficient from solving alone. Support fades as mastery grows.
+>
+> **What deviates from upstream** (everything else tracks `upstream/main`):
+>
+> 1. **`/speckit-plan` quizzes you per concept and builds a skill profile** — it extracts the technical concepts the feature relies on, asks one multiple-choice question per concept (native `AskUserQuestion` widget when available, with `★ Insight` feedback), and records your level (`novice`/`intermediate`/`proficient`) in a persistent `.specify/learner-profile.json` plus a per-feature `skill-assessment.md`. Diagnostic, never blocks.
+> 2. **`/speckit-tasks` assigns each task one of three adaptive modes** by crossing your concept level with task complexity:
+>    - `[AGENT]` — the agent codes it (and **explains as a worked example** for concepts you're still learning; plain for boilerplate),
+>    - `[YOU:guided]` — the agent scaffolds and fills the hard parts, you write the accessible core (~5-10 lines),
+>    - `[YOU]` — you code it solo.
+> 3. **`/speckit-implement` runs the three modes and then promotes you** — it pauses on `[YOU]`/`[YOU:guided]` tasks for your contribution, and at the end of a feature it bumps the concepts whose tasks you completed successfully, so the next feature shifts toward more autonomy (fading support).
+> 4. **A SessionStart hook ships learning mode by default** — `specify init` (Claude integration) writes `.claude/hooks/learning-session-start.sh` and wires it into `.claude/settings.json`, framing the adaptive 3-tier model across the whole session, not just inside the workflow.
+> 5. **`/speckit-specify` runs an in-flight comprehension quiz** — before the spec wraps up, the agent checks your understanding of the decisions just recorded (scope, success criteria, entities) with `★ Insight` feedback; a wrong answer that reveals a real disagreement prompts an offer to adjust the spec.
+> 6. **Two project modes, chosen at init** — `production` (velocity first: the agent does everything you've mastered, you only code the targeted learning gap) or `learning` (you code a maximum, even consolidating what you know, the agent demonstrates only what would block you). Set it with `specify init --learning-mode production|learning`; if omitted, the first `/speckit` command asks and stores it in `.specify/pair-speckit.json`. The mode picks which ownership matrix `/speckit-tasks` uses.
+> 7. **The constitution template recommends a "Learning by Doing" principle** to keep planning aligned with the adaptive split.
+>
+> ### Using this fork
+>
+> ```bash
+> # install the CLI from this fork
+> uv tool install specify-cli --from git+https://github.com/florian-trehaut/pair-speckit.git
+>
+> # scaffold a project with the Claude integration (learning mode shipped by default)
+> specify init my-project --integration claude
+>
+> # optionally pick the project mode up front (otherwise the first /speckit command asks)
+> specify init my-project --integration claude --learning-mode production
+> ```
+>
+> ### Staying in sync with upstream
+>
+> ```bash
+> git fetch upstream
+> git rebase upstream/main      # or: git merge upstream/main
+> ```
+>
+> Deviations are intentionally localized to: `templates/commands/{constitution,specify,plan,tasks,implement}.md`, `templates/tasks-template.md`, `templates/constitution-template.md`, `src/specify_cli/integrations/claude/__init__.py`, and `src/specify_cli/__init__.py` (the `--learning-mode` flag) — to keep upstream merges low-friction.
+
+---
+
 ## Table of Contents
 
 - [🤔 What is Spec-Driven Development?](#-what-is-spec-driven-development)

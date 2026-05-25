@@ -56,7 +56,9 @@ class TestClaudeIntegration:
         assert "{ARGS}" not in content
         assert "__AGENT__" not in content
         assert "__SPECKIT_COMMAND_" not in content, "unprocessed __SPECKIT_COMMAND_*__"
-        assert "/speckit." not in content, "skills agent must use /speckit-<name> not /speckit.<name>"
+        assert "/speckit." not in content, (
+            "skills agent must use /speckit-<name> not /speckit.<name>"
+        )
 
         parts = content.split("---", 2)
         parsed = yaml.safe_load(parts[1])
@@ -113,7 +115,9 @@ class TestClaudeIntegration:
         assert result is True
         assert ctx_path.exists(), "File should exist (non-empty content remains)"
         remaining = ctx_path.read_bytes()
-        assert not remaining.startswith(codecs.BOM_UTF8), "BOM must be stripped after remove"
+        assert not remaining.startswith(codecs.BOM_UTF8), (
+            "BOM must be stripped after remove"
+        )
         assert b"<!-- SPECKIT" not in remaining
         assert b"# CLAUDE.md" in remaining
 
@@ -183,7 +187,9 @@ class TestClaudeIntegration:
             os.chdir(old_cwd)
 
         assert result.exit_code == 0, result.output
-        assert (project / ".claude" / "skills" / "speckit-specify" / "SKILL.md").exists()
+        assert (
+            project / ".claude" / "skills" / "speckit-specify" / "SKILL.md"
+        ).exists()
         assert (project / ".specify" / "integrations" / "claude.manifest.json").exists()
 
     def test_interactive_claude_selection_uses_integration_path(self, tmp_path):
@@ -242,7 +248,16 @@ class TestClaudeIntegration:
 
         result = runner.invoke(
             app,
-            ["init", str(target), "--ai", "claude", "--script", "sh", "--no-git", "--ignore-agent-tools"],
+            [
+                "init",
+                str(target),
+                "--ai",
+                "claude",
+                "--script",
+                "sh",
+                "--no-git",
+                "--ignore-agent-tools",
+            ],
         )
 
         assert result.exit_code == 0
@@ -288,10 +303,7 @@ class TestClaudeIntegration:
         preset_dir.mkdir()
         (preset_dir / "commands").mkdir()
         (preset_dir / "commands" / "speckit.research.md").write_text(
-            "---\n"
-            "description: Research workflow\n"
-            "---\n\n"
-            "preset:claude-skill-command\n"
+            "---\ndescription: Research workflow\n---\n\npreset:claude-skill-command\n"
         )
         manifest_data = {
             "schema_version": "1.0",
@@ -356,7 +368,7 @@ class TestClaudeArgumentHints:
             # Extract stem: speckit-plan -> plan
             stem = f.parent.name
             if stem.startswith("speckit-"):
-                stem = stem[len("speckit-"):]
+                stem = stem[len("speckit-") :]
             expected_hint = ARGUMENT_HINTS.get(stem)
             assert expected_hint is not None, (
                 f"No expected hint defined for skill '{stem}'"
@@ -414,11 +426,7 @@ class TestClaudeArgumentHints:
         from specify_cli.integrations.claude import ClaudeIntegration
 
         content = (
-            "---\n"
-            "description: My command\n"
-            "---\n"
-            "\n"
-            "description: this is body text\n"
+            "---\ndescription: My command\n---\n\ndescription: this is body text\n"
         )
         result = ClaudeIntegration.inject_argument_hint(content, "Test hint")
         lines = result.splitlines()
@@ -558,3 +566,204 @@ class TestClaudeHookCommandNote:
         assert "user-invocable: true" in result
         assert "disable-model-invocation: false" in result
         assert "replace dots" in result
+
+
+class TestClaudeLearningMode:
+    """Verify the pair-speckit learning-mode SessionStart hook is shipped."""
+
+    def test_setup_creates_learning_hook_script(self, tmp_path):
+        """setup() must create an executable learning-session-start.sh."""
+        i = get_integration("claude")
+        m = IntegrationManifest("claude", tmp_path)
+        i.setup(tmp_path, m, script_type="sh")
+
+        script = tmp_path / ".claude" / "hooks" / "learning-session-start.sh"
+        assert script.exists()
+        assert script.read_text(encoding="utf-8").startswith("#!/usr/bin/env bash")
+        # Executable bit set for the owner
+        assert script.stat().st_mode & 0o100, "hook script must be executable"
+
+    def test_setup_wires_hook_into_settings_json(self, tmp_path):
+        """setup() must register the hook under hooks.SessionStart in settings.json."""
+        i = get_integration("claude")
+        m = IntegrationManifest("claude", tmp_path)
+        i.setup(tmp_path, m, script_type="sh")
+
+        settings_path = tmp_path / ".claude" / "settings.json"
+        assert settings_path.exists()
+        settings = json.loads(settings_path.read_text(encoding="utf-8"))
+        commands = [
+            hook.get("command")
+            for group in settings["hooks"]["SessionStart"]
+            for hook in group.get("hooks", [])
+        ]
+        assert any("learning-session-start.sh" in (c or "") for c in commands)
+
+    def test_hook_script_emits_valid_session_start_json(self, tmp_path):
+        """Running the generated hook with bash must emit valid SessionStart JSON."""
+        import shutil
+        import subprocess
+
+        bash = shutil.which("bash")
+        if bash is None:
+            return  # bash unavailable on this platform
+
+        i = get_integration("claude")
+        m = IntegrationManifest("claude", tmp_path)
+        i.setup(tmp_path, m, script_type="sh")
+        script = tmp_path / ".claude" / "hooks" / "learning-session-start.sh"
+
+        result = subprocess.run(
+            [bash, str(script)], capture_output=True, text=True, timeout=10
+        )
+        assert result.returncode == 0, result.stderr
+        payload = json.loads(result.stdout)
+        out = payload["hookSpecificOutput"]
+        assert out["hookEventName"] == "SessionStart"
+        ctx = out["additionalContext"]
+        assert "learning" in ctx.lower()
+        # The three adaptive scaffolding modes must all be described.
+        assert "[AGENT]" in ctx
+        assert "[YOU:guided]" in ctx
+        assert "[YOU]" in ctx
+
+    def test_merge_session_start_hook_is_idempotent(self):
+        """Merging the same command twice must not duplicate it."""
+        from specify_cli.integrations.claude import (
+            ClaudeIntegration,
+            LEARNING_HOOK_COMMAND,
+        )
+
+        settings: dict = {}
+        first = ClaudeIntegration.merge_session_start_hook(
+            settings, LEARNING_HOOK_COMMAND
+        )
+        second = ClaudeIntegration.merge_session_start_hook(
+            settings, LEARNING_HOOK_COMMAND
+        )
+        assert first is True
+        assert second is False
+        assert len(settings["hooks"]["SessionStart"]) == 1
+
+    def test_merge_session_start_hook_preserves_existing(self):
+        """Merging must keep unrelated settings and pre-existing hooks intact."""
+        from specify_cli.integrations.claude import (
+            ClaudeIntegration,
+            LEARNING_HOOK_COMMAND,
+        )
+
+        settings = {
+            "model": "claude-opus-4-7",
+            "hooks": {
+                "SessionStart": [
+                    {"hooks": [{"type": "command", "command": "echo existing"}]}
+                ],
+                "PreToolUse": [{"hooks": [{"type": "command", "command": "guard"}]}],
+            },
+        }
+        changed = ClaudeIntegration.merge_session_start_hook(
+            settings, LEARNING_HOOK_COMMAND
+        )
+        assert changed is True
+        assert settings["model"] == "claude-opus-4-7"
+        assert settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"] == "guard"
+        assert len(settings["hooks"]["SessionStart"]) == 2
+
+    def test_init_learning_mode_flag_writes_config(self, tmp_path):
+        """`specify init --learning-mode production` writes .specify/pair-speckit.json."""
+        from typer.testing import CliRunner
+
+        from specify_cli import app
+
+        target = tmp_path / "lm-proj"
+        runner = CliRunner()
+        result = runner.invoke(
+            app,
+            [
+                "init",
+                str(target),
+                "--integration",
+                "claude",
+                "--script",
+                "sh",
+                "--no-git",
+                "--ignore-agent-tools",
+                "--learning-mode",
+                "production",
+            ],
+            catch_exceptions=False,
+        )
+        assert result.exit_code == 0, result.output
+        cfg_path = target / ".specify" / "pair-speckit.json"
+        assert cfg_path.exists()
+        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        assert cfg["learning_mode"] == "production"
+        assert cfg["schema_version"] == 1
+
+    def test_init_without_learning_mode_writes_no_config(self, tmp_path):
+        """Without the flag, no pair-speckit.json is written (Claude asks later)."""
+        from typer.testing import CliRunner
+
+        from specify_cli import app
+
+        target = tmp_path / "no-lm-proj"
+        runner = CliRunner()
+        result = runner.invoke(
+            app,
+            [
+                "init",
+                str(target),
+                "--integration",
+                "claude",
+                "--script",
+                "sh",
+                "--no-git",
+                "--ignore-agent-tools",
+            ],
+            catch_exceptions=False,
+        )
+        assert result.exit_code == 0, result.output
+        assert not (target / ".specify" / "pair-speckit.json").exists()
+
+    def test_init_invalid_learning_mode_rejected(self, tmp_path):
+        """An invalid --learning-mode value exits non-zero."""
+        from typer.testing import CliRunner
+
+        from specify_cli import app
+
+        target = tmp_path / "bad-lm-proj"
+        runner = CliRunner()
+        result = runner.invoke(
+            app,
+            [
+                "init",
+                str(target),
+                "--integration",
+                "claude",
+                "--script",
+                "sh",
+                "--no-git",
+                "--ignore-agent-tools",
+                "--learning-mode",
+                "turbo",
+            ],
+        )
+        assert result.exit_code != 0
+
+    def test_install_learning_mode_idempotent_on_rerun(self, tmp_path):
+        """Re-running setup must not duplicate the SessionStart hook entry."""
+        i = get_integration("claude")
+        m1 = IntegrationManifest("claude", tmp_path)
+        i.setup(tmp_path, m1, script_type="sh")
+        m2 = IntegrationManifest("claude", tmp_path)
+        i.setup(tmp_path, m2, script_type="sh")
+
+        settings_path = tmp_path / ".claude" / "settings.json"
+        settings = json.loads(settings_path.read_text(encoding="utf-8"))
+        learning_entries = [
+            hook
+            for group in settings["hooks"]["SessionStart"]
+            for hook in group.get("hooks", [])
+            if "learning-session-start.sh" in hook.get("command", "")
+        ]
+        assert len(learning_entries) == 1

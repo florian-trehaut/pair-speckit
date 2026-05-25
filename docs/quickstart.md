@@ -1,5 +1,10 @@
 # Quick Start Guide
 
+> [!NOTE]
+> **🍴 This is pair-speckit, a personal learning fork of [github/spec-kit](https://github.com/github/spec-kit).** The guide below is inherited from upstream and describes the base Spec Kit. This fork adds a per-concept skill quiz in `/speckit-plan`, adaptive 3-tier task ownership, `learning`/`production` project modes, and a SessionStart learning hook. See the [pair-speckit section in the README](../README.md#-pair-speckit--personal-learning-fork) for what differs.
+>
+> **Command syntax**: this guide uses the generic dotted form (`/speckit.specify`). With the **Claude Code** integration — pair-speckit's primary target — the commands are installed as skills and invoked with a hyphen: `/speckit-specify`, `/speckit-plan`, `/speckit-tasks`, `/speckit-implement`, etc.
+
 This guide will help you get started with Spec-Driven Development using Spec Kit.
 
 > [!NOTE]

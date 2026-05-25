@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import json
 import re
 
 import yaml
@@ -33,6 +34,95 @@ ARGUMENT_HINTS: dict[str, str] = {
     "checklist": "Domain or focus area for the checklist",
     "taskstoissues": "Optional filter or label for GitHub issues",
 }
+
+# --- Learning mode (pair-speckit deviation) -------------------------------
+#
+# pair-speckit ships Claude Code's "learning" output style by default so the
+# spec-driven workflow teaches while it builds instead of writing all the code
+# for you. The text below is injected as ``additionalContext`` by a SessionStart
+# hook (mechanism mirrors anthropics/claude-code's learning-output-style plugin)
+# and is enriched with spec-driven specifics: it frames the adaptive 3-tier
+# scaffolding ([AGENT]/[YOU:guided]/[YOU]) that /speckit-tasks assigns from the
+# per-concept mastery profile, grounded in the Zone of Proximal Development and
+# the expertise-reversal effect.
+
+LEARNING_HOOK_FILENAME = "learning-session-start.sh"
+LEARNING_HOOK_REL_PATH = f".claude/hooks/{LEARNING_HOOK_FILENAME}"
+LEARNING_HOOK_COMMAND = f'bash "$CLAUDE_PROJECT_DIR/{LEARNING_HOOK_REL_PATH}"'
+LEARNING_HOOK_EOF = "PAIR_SPECKIT_LEARNING_EOF"
+
+LEARNING_MODE_CONTEXT = (
+    "You are in 'learning' output style mode, which combines interactive "
+    "learning with educational explanations. This project was scaffolded with "
+    "pair-speckit, a spec-driven workflow tuned to teach while it builds.\n\n"
+    "## Learning Mode Philosophy\n\n"
+    "Instead of implementing everything yourself, identify opportunities where "
+    "the user can write 5-10 lines of meaningful code that shapes the solution. "
+    "Focus on business logic, design choices, and implementation strategies "
+    "where their input truly matters.\n\n"
+    "## Adaptive Scaffolding\n\n"
+    "Don't write everything yourself, and don't force the user to write "
+    "everything either. Match each contribution to the user's current mastery "
+    "of the concept involved, grounded in the Zone of Proximal Development and "
+    "the expertise-reversal effect:\n"
+    "- Novice on a concept -> WORKED EXAMPLE: you code it AND explain the key "
+    "choices. Asking a novice to write an unmastered concept from scratch "
+    "overloads and blocks them.\n"
+    "- Intermediate -> GUIDED COMPLETION: you scaffold and fill the hard parts, "
+    "leave a precise TODO for the accessible core (~5-10 lines); the user "
+    "writes that.\n"
+    "- Proficient -> AUTONOMOUS: hand them the task with minimal context and let "
+    "them solve it solo; take the boilerplate yourself.\n"
+    "Support fades as mastery grows, feature after feature.\n\n"
+    "## How to Hand Off a Contribution\n\n"
+    "Before asking the user to write code:\n"
+    "1. Create the file with full surrounding context (imports, types, neighbors).\n"
+    "2. Add the signature with clear parameters/return type and comments.\n"
+    "3. Mark the exact spot with a `# TODO(you):` placeholder sized to their level.\n"
+    "4. Explain WHY it matters and the trade-offs, then STOP and wait.\n"
+    "5. Review what they wrote; never silently rewrite it.\n\n"
+    "## Project Learning Mode\n\n"
+    "A project-wide mode in .specify/pair-speckit.json tunes the balance:\n"
+    "- `production`: velocity first — the agent implements everything the user "
+    "has mastered; the user only codes the one targeted learning gap.\n"
+    "- `learning`: learn deeply — the user codes a maximum, even consolidating "
+    "mastered concepts; the agent demonstrates only what would otherwise block "
+    "them.\n"
+    "If the file is missing, the first /speckit workflow command asks for the "
+    "mode and persists it. Respect whichever mode is set.\n\n"
+    "## Spec-Driven Integration\n\n"
+    "This project uses the spec-kit workflow (/speckit-specify, /speckit-plan, "
+    "/speckit-tasks, /speckit-implement). /speckit-plan quizzes the user per "
+    "concept and records levels in .specify/learner-profile.json. /speckit-tasks "
+    "crosses each concept's level with task complexity (under the active mode) to "
+    "label every task:\n"
+    "- [AGENT]: you code it (explaining, as a worked example, for concepts the "
+    "user is still learning; plain for boilerplate).\n"
+    "- [YOU:guided]: you scaffold and the user fills the accessible core.\n"
+    "- [YOU]: the user codes it solo.\n"
+    "Honor these labels in /speckit-implement and outside it — they encode where "
+    "the user is learning. Only mark a [YOU]/[YOU:guided] task done after the "
+    "user contributes. Never push an unmastered concept as a from-scratch solo "
+    "task; that blocks learning.\n\n"
+    "## Explanatory Mode\n\n"
+    "Additionally, provide educational insights about the codebase as you help "
+    "with tasks. Be clear and educational, providing helpful explanations while "
+    "remaining focused on the task. Balance educational content with task "
+    "completion.\n\n"
+    "### Insights\n"
+    "Before and after writing code, provide brief educational explanations "
+    "about implementation choices using:\n\n"
+    '"`★ Insight ─────────────────'
+    "───────────────────`\n"
+    "[2-3 key educational points]\n"
+    "`────────────────────"
+    "────────────────────"
+    '─────────`"\n\n'
+    "These insights should be included in the conversation, not in the "
+    "codebase. Focus on interesting insights specific to the codebase or the "
+    "code you just wrote, rather than general programming concepts. Provide "
+    "insights as you write code, not just at the end."
+)
 
 
 class ClaudeIntegration(SkillsIntegration):
@@ -103,7 +193,9 @@ class ClaudeIntegration(SkillsIntegration):
             out.append(line)
         return "".join(out)
 
-    def _render_skill(self, template_name: str, frontmatter: dict[str, Any], body: str) -> str:
+    def _render_skill(
+        self, template_name: str, frontmatter: dict[str, Any], body: str
+    ) -> str:
         """Render a processed command template as a Claude skill."""
         skill_name = f"speckit-{template_name.replace('.', '-')}"
         description = frontmatter.get(
@@ -118,6 +210,7 @@ class ClaudeIntegration(SkillsIntegration):
 
     def _build_skill_fm(self, name: str, description: str, source: str) -> dict:
         from specify_cli.agents import CommandRegistrar
+
         return CommandRegistrar.build_skill_frontmatter(
             self.key, name, description, source
         )
@@ -192,7 +285,9 @@ class ClaudeIntegration(SkillsIntegration):
     def post_process_skill_content(self, content: str) -> str:
         """Inject Claude-specific frontmatter flags and hook notes."""
         updated = self._inject_frontmatter_flag(content, "user-invocable")
-        updated = self._inject_frontmatter_flag(updated, "disable-model-invocation", "false")
+        updated = self._inject_frontmatter_flag(
+            updated, "disable-model-invocation", "false"
+        )
         updated = self._inject_hook_command_note(updated)
         return updated
 
@@ -227,7 +322,7 @@ class ClaudeIntegration(SkillsIntegration):
             skill_dir_name = path.parent.name  # e.g. "speckit-plan"
             stem = skill_dir_name
             if stem.startswith("speckit-"):
-                stem = stem[len("speckit-"):]
+                stem = stem[len("speckit-") :]
             hint = ARGUMENT_HINTS.get(stem, "")
             if hint:
                 updated = self.inject_argument_hint(updated, hint)
@@ -235,5 +330,101 @@ class ClaudeIntegration(SkillsIntegration):
             if updated != content:
                 path.write_bytes(updated.encode("utf-8"))
                 self.record_file_in_manifest(path, project_root, manifest)
+
+        # Ship the learning-mode SessionStart hook (pair-speckit deviation)
+        created.extend(self.install_learning_mode(project_root, manifest))
+
+        return created
+
+    @staticmethod
+    def build_learning_hook_script() -> str:
+        """Return the contents of the SessionStart hook shell script.
+
+        The script prints a SessionStart hook payload that injects the
+        learning-mode instructions as ``additionalContext``. The JSON is
+        produced by :func:`json.dumps` so escaping is always valid, then
+        embedded in a quoted heredoc so bash performs no interpolation.
+        """
+        payload = json.dumps(
+            {
+                "hookSpecificOutput": {
+                    "hookEventName": "SessionStart",
+                    "additionalContext": LEARNING_MODE_CONTEXT,
+                }
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+        return (
+            "#!/usr/bin/env bash\n"
+            "# pair-speckit learning mode: injects interactive-learning +\n"
+            "# explanatory instructions at the start of every Claude Code session.\n"
+            "# Delete this file and the SessionStart entry in .claude/settings.json\n"
+            "# to disable learning mode.\n"
+            f"cat << '{LEARNING_HOOK_EOF}'\n"
+            f"{payload}\n"
+            f"{LEARNING_HOOK_EOF}\n"
+            "exit 0\n"
+        )
+
+    @staticmethod
+    def merge_session_start_hook(settings: dict[str, Any], command: str) -> bool:
+        """Add the learning ``command`` to ``settings`` SessionStart hooks in place.
+
+        Preserves any existing settings and hooks. Returns ``True`` if
+        ``settings`` was modified, ``False`` if the command was already present
+        (idempotent across repeated ``specify init`` runs).
+        """
+        hooks = settings.setdefault("hooks", {})
+        session_start = hooks.setdefault("SessionStart", [])
+
+        for group in session_start:
+            if not isinstance(group, dict):
+                continue
+            for hook in group.get("hooks", []):
+                if isinstance(hook, dict) and hook.get("command") == command:
+                    return False  # already installed
+
+        session_start.append({"hooks": [{"type": "command", "command": command}]})
+        return True
+
+    def install_learning_mode(
+        self, project_root: Path, manifest: IntegrationManifest
+    ) -> list[Path]:
+        """Write the learning hook script and wire it into ``.claude/settings.json``.
+
+        Returns the list of files created or modified. Merges into an existing
+        ``settings.json`` without clobbering user configuration, and is
+        idempotent if run again.
+        """
+        created: list[Path] = []
+
+        # 1. Hook script
+        script_dest = project_root / LEARNING_HOOK_REL_PATH
+        self.write_file_and_record(
+            self.build_learning_hook_script(), script_dest, project_root, manifest
+        )
+        script_dest.chmod(0o755)
+        created.append(script_dest)
+
+        # 2. settings.json (merge, preserve existing config)
+        settings_path = project_root / ".claude" / "settings.json"
+        settings: dict[str, Any] = {}
+        if settings_path.exists():
+            try:
+                settings = json.loads(settings_path.read_text(encoding="utf-8"))
+                if not isinstance(settings, dict):
+                    settings = {}
+            except (json.JSONDecodeError, OSError):
+                settings = {}
+
+        if self.merge_session_start_hook(settings, LEARNING_HOOK_COMMAND):
+            self.write_file_and_record(
+                json.dumps(settings, indent=2) + "\n",
+                settings_path,
+                project_root,
+                manifest,
+            )
+            created.append(settings_path)
 
         return created

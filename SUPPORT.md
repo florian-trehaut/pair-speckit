@@ -1,5 +1,8 @@
 # Support
 
+> [!NOTE]
+> **🍴 This is pair-speckit, a personal learning fork of [github/spec-kit](https://github.com/github/spec-kit).** The support channels below belong to the upstream github/spec-kit project. This fork is private and personal; the upstream issues and discussions do not cover fork-specific behavior (the adaptive learning layer). For what this fork adds, see the [pair-speckit section in the README](README.md#-pair-speckit--personal-learning-fork).
+
 ## How to get help
 
 Please search existing [issues](https://github.com/github/spec-kit/issues) and [discussions](https://github.com/github/spec-kit/discussions) before creating new ones to avoid duplicates.

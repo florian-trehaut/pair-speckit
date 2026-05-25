@@ -92,10 +92,11 @@ You **MUST** consider the user input before proceeding (if not empty).
 5. **Report**: Output path to generated tasks.md and summary:
    - Total task count
    - Task count per user story
+   - Ownership split: counts of `[AGENT]` / `[YOU:guided]` / `[YOU]` tasks, plus a one-line list of the `[YOU]` and `[YOU:guided]` learning contributions and the concept each targets
    - Parallel opportunities identified
    - Independent test criteria for each story
    - Suggested MVP scope (typically just User Story 1)
-   - Format validation: Confirm ALL tasks follow the checklist format (checkbox, ID, labels, file paths)
+   - Format validation: Confirm ALL tasks follow the checklist format (checkbox, ID, labels including the `[Owner]` mode, concept tag, file paths)
 
 6. **Check for extension hooks**: After tasks.md is generated, check if `.specify/extensions.yml` exists in the project root.
    - If it exists, read it and look for entries under the `hooks.after_tasks` key
@@ -141,7 +142,7 @@ The tasks.md should be immediately executable - each task must be specific enoug
 Every task MUST strictly follow this format:
 
 ```text
-- [ ] [TaskID] [P?] [Story?] Description with file path
+- [ ] [TaskID] [P?] [Story?] [Owner] Description with file path
 ```
 
 **Format Components**:
@@ -155,18 +156,70 @@ Every task MUST strictly follow this format:
    - Foundational phase: NO story label  
    - User Story phases: MUST have story label
    - Polish phase: NO story label
-5. **Description**: Clear action with exact file path
+5. **[Owner] label**: REQUIRED on EVERY task. One of `[AGENT]`, `[YOU:guided]`, or `[YOU]` (see Adaptive Ownership below)
+6. **Description**: Clear action with exact file path
 
 **Examples**:
 
-- ✅ CORRECT: `- [ ] T001 Create project structure per implementation plan`
-- ✅ CORRECT: `- [ ] T005 [P] Implement authentication middleware in src/middleware/auth.py`
-- ✅ CORRECT: `- [ ] T012 [P] [US1] Create User model in src/models/user.py`
-- ✅ CORRECT: `- [ ] T014 [US1] Implement UserService in src/services/user_service.py`
-- ❌ WRONG: `- [ ] Create User model` (missing ID and Story label)
-- ❌ WRONG: `T001 [US1] Create model` (missing checkbox)
-- ❌ WRONG: `- [ ] [US1] Create User model` (missing Task ID)
-- ❌ WRONG: `- [ ] T001 [US1] Create model` (missing file path)
+- ✅ CORRECT: `- [ ] T001 [AGENT] Create project structure per implementation plan`
+- ✅ CORRECT: `- [ ] T005 [P] [AGENT] Scaffold authentication middleware in src/middleware/auth.py`
+- ✅ CORRECT: `- [ ] T012 [P] [US1] [YOU:guided] Implement token validation in src/auth/jwt.py (jwt-auth)`
+- ✅ CORRECT: `- [ ] T014 [US1] [YOU] Implement rate-limiting strategy in src/services/rate_limiter.py (rate-limiting)`
+- ❌ WRONG: `- [ ] Create User model` (missing ID, Owner label)
+- ❌ WRONG: `T001 [US1] [AGENT] Create model` (missing checkbox)
+- ❌ WRONG: `- [ ] [US1] [AGENT] Create User model` (missing Task ID)
+- ❌ WRONG: `- [ ] T001 [US1] Create model` (missing Owner label and file path)
+- ❌ WRONG: `- [ ] T001 [US1] [AGENT] Create model` (missing file path)
+
+### Adaptive Ownership (REQUIRED)
+
+pair-speckit is tuned for learning by doing, with **adaptive scaffolding** based on the
+Zone of Proximal Development and the expertise-reversal effect: a novice on a concept
+learns from a worked example (watching), an intermediate from guided completion, and the
+proficient from solving it alone. Support fades as mastery grows — feature after feature.
+
+**Step 0a — Read the learning mode**: Read `.specify/pair-speckit.json` for `learning_mode` (`production` or `learning`). If the file is missing or invalid, ask the user to choose (native multiple-choice tool when available): `production` (velocity first, agent does what you've mastered) vs `learning` (you code more to learn, even at the cost of velocity), then persist `{"schema_version": 1, "learning_mode": "<choice>"}`. The mode selects which ownership matrix you use below.
+
+**Step 0b — Read the skill assessment**: Read `FEATURE_DIR/skill-assessment.md` (produced by `__SPECKIT_COMMAND_PLAN__`) to get each concept's level. If it is missing, fall back to treating every concept as `novice` and note this in the report (recommend running `__SPECKIT_COMMAND_PLAN__` first).
+
+**For each task**, determine (a) its dominant **concept** (match to a slug in the assessment; tag it in parentheses at the end of the description, e.g. `(jwt-auth)`) and (b) its **complexity**: `simple` (one obvious way), `moderate` (some judgement), `advanced` (hard / many interacting concerns). Then assign the owner from the matrix that matches the active learning mode.
+
+**`production` mode matrix** (velocity first — mastered concepts always go to the agent; you only code the targeted learning gap):
+
+| Concept level \ Task complexity | simple | moderate | advanced |
+|---|---|---|---|
+| **novice** | `[AGENT]` (worked example) | `[AGENT]` (worked example) | `[AGENT]` |
+| **intermediate** | `[AGENT]` | `[YOU:guided]` (the one targeted gap) | `[AGENT]` |
+| **proficient** | `[AGENT]` | `[AGENT]` | `[AGENT]` |
+
+**`learning` mode matrix** (learn deeply — you code a maximum, including consolidating what you know):
+
+| Concept level \ Task complexity | simple | moderate | advanced |
+|---|---|---|---|
+| **novice** | `[YOU:guided]` (first guided practice) | `[AGENT]` (worked example) | `[AGENT]` (worked example) |
+| **intermediate** | `[YOU]` (easy for them) | `[YOU:guided]` (ZPD sweet spot) | `[YOU:guided]` (stretch, scaffolded) |
+| **proficient** | `[YOU]` (consolidate) | `[YOU]` (autonomous) | `[YOU]` (challenge) |
+
+The three modes (executed in `__SPECKIT_COMMAND_IMPLEMENT__`):
+
+- **`[AGENT]`** — agent codes it. For a novice concept the agent ALSO explains as it goes (worked example with `★ Insight`); for pure boilerplate/config/tooling it just codes it.
+- **`[YOU:guided]`** — agent prepares the file, signature, comments, fills the hard parts, and leaves a precise `# TODO(you)` gap; you write the accessible core (≈5-10 lines); agent reviews.
+- **`[YOU]`** — agent gives the task and minimal context, then stops; you implement it solo; agent reviews lightly.
+
+**Rules**:
+- Concept-free work (project scaffolding, config, build/tooling, mechanical refactors, test fixtures) is always `[AGENT]`, regardless of level.
+- Never assign `advanced`+`novice` as anything but `[AGENT]` — coding an unmastered concept from scratch causes overload and blocks the learner (the whole point is to learn without blocking).
+- Keep `[YOU]`/`[YOU:guided]` contributions small and self-contained (≈5-10 lines).
+- Don't over-load a single feature: aim for a sustainable handful of `[YOU]`/`[YOU:guided]` tasks per feature, spread across concepts.
+
+Add a legend near the top of the generated tasks.md so the meaning is explicit:
+
+```text
+> **Ownership** (adaptive — mode: <production|learning>, from your skill assessment):
+> `[AGENT]` = agent codes it (and explains, for concepts you're learning) ·
+> `[YOU:guided]` = agent scaffolds, you fill the core ·
+> `[YOU]` = you code it solo. Concept shown in parentheses, e.g. (jwt-auth).
+```
 
 ### Task Organization
 
